@@ -67,7 +67,7 @@ async function podlacz(s) {
 // na ekranie widać, co zrozumiał, a nie surowy zapis dźwięku
 const NAZWA = { zdjecie: 'zrób zdjęcie', powtorz: 'jeszcze raz', kolejne: 'jeszcze jedno zdjęcie', dalej: 'dalej', wstecz: 'wróć', szeroki: 'szerzej', zwykly: 'bliżej', ocen: 'oceń kadr', rzeczy: 'co zabrać', obchod: 'szukaj ujęcia', wystarczy: 'wystarczy', start: 'zaczynaj', podglad: 'włącz podgląd', cicho: 'cisza', mow: 'mów', powiedz: 'powtórz', pomoc: 'pomoc', auto1: 'rób sam', auto0: 'nie rób sam', zostalo: 'czego brakuje', stop: 'poczekaj', usun: 'usuń ostatnie', gdzie: 'co teraz', tak: 'tak' };
 // polecenia, których pomyłkowe wykonanie boli, wymagają większej pewności
-const PROG = { zdjecie: 0.35, za: 0.35, koniec: 0.6, usun: 0.5, tak: 0.6 };
+const PROG = { zdjecie: 0.35, za: 0.35, koniec: 0.6, usun: 0.5, tak: 0.6, cicho: 0.65 };
 function uslyszane({ text, result = [] }) {
   const t = (text || '').replace(/\[unk\]/g, ' ').replace(/\s+/g, ' ').trim(); if (!t) return; const p = rozumie(t), pewnosc = Math.min(1, ...result.filter((q) => q.word !== '[unk]').map((q) => q.conf));
   if (!p) { if (pewnosc > 0.4 && prawie(t)) asystent.naNiezrozumiale?.(t); return; } if (pewnosc < (PROG[p.co] ?? 0.22)) return; asystent.slysze = NAZWA[p.co] || t; asystent.naStan?.(); asystent.naPolecenie?.(p, t);
