@@ -1,0 +1,43 @@
+// „Oko” — nasz model, który ocenia kadr wnętrza jak fotograf. Liczy w telefonie: bez limitów i bez zasięgu.
+let w = null, nr = 0, stan = 'brak', obietnica = null; const czeka = new Map(); export const oko = { postep: 0, ms: 0 };
+const wyslij = (typ, obrazy) => new Promise((ok, zle) => { const n = ++nr; czeka.set(n, { ok, zle }); w.postMessage({ nr: n, typ, obrazy }, (obrazy || []).map((o) => o.buffer)); });
+export function wczytaj() {
+  if (stan === 'blad') obietnica = null;
+  obietnica ??= (async () => {
+    stan = 'laduje'; w?.terminate(); w = new Worker(new URL('./oko-praca.js', import.meta.url), { type: 'module' });
+    w.onmessage = ({ data }) => { if (data.postep) { oko.postep = data.postep; return; } const c = czeka.get(data.nr); czeka.delete(data.nr); if (c) data.blad ? c.zle(new Error(data.blad)) : c.ok(data.w); };
+    w.onerror = (e) => { stan = 'blad'; for (const c of czeka.values()) c.zle(new Error(e.message || 'Model nie działa.')); czeka.clear(); };
+    await wyslij('wczytaj'); stan = 'gotowe'; oko.postep = 1; return true;
+  })().catch((e) => { console.warn('oko', e); stan = 'blad'; return false; });
+  return obietnica;
+}
+export const gotowe = () => stan === 'gotowe';
+export const zepsute = () => stan === 'blad';
+const maly = document.createElement('canvas'); maly.width = maly.height = 224;
+function wytnij(c, x = 0, y = 0, b = 1) { // wycinek ściśnięty do kwadratu, tak samo jak w nauce
+  const g = maly.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high';
+  g.drawImage(c, x * c.width, y * c.height, b * c.width, b * c.height, 0, 0, 224, 224); return g.getImageData(0, 0, 224, 224).data;
+}
+// surowa ocena modelu → punkty 0–100; progi z 2448 ocenionych przykładów
+const PROGI = [[-9, 0], [-3.35, 12], [-0.76, 34], [0.89, 54], [2.49, 74], [4.04, 90], [7, 100]];
+export function punkty(y) {
+  for (let i = 1; i < PROGI.length; i++) if (y <= PROGI[i][0]) { const [a, p] = PROGI[i - 1], [b, q] = PROGI[i]; return Math.round(Math.max(0, p + (q - p) * (y - a) / (b - a))); }
+  return 100;
+}
+export async function ocen(c) { const [y] = await wyslij('ocen', [wytnij(c)]); return y; }
+// → { y: ocena kadru, bok: dodatni, gdy lepsza jest prawa strona }
+export async function ocenBoki(c) {
+  const t = performance.now(), [y, l, p] = await wyslij('ocen', [wytnij(c), wytnij(c, 0, 0.125, 0.75), wytnij(c, 0.25, 0.125, 0.75)]);
+  oko.ms = (performance.now() - t) / 3; return { y, bok: p - l };
+}
+export const PEWNY_BOK = 1; // powyżej tej różnicy model w teście wskazywał dobrą stronę w ponad 90% przypadków
+
+// Z klatek obchodu wybiera najlepsze ujęcie. Gdy inny kierunek jest prawie równie dobry, bierze też jego (najwyżej trzy),
+// bo wtedy model nie ma pewności: w teście na nieznanych pokojach najlepszy kadr był wśród nich w ponad 90% przypadków.
+export const roznicaKierunku = (a, b) => ((b - a + 540) % 360) - 180;
+export function wybierz(klatki) {
+  const l = klatki.filter((k) => Number.isFinite(k.y)).sort((a, b) => b.y - a.y), w = l.slice(0, 1);
+  const dalej = (k, st, ile) => w.every((q) => (q.kier != null && k.kier != null ? Math.abs(roznicaKierunku(q.kier, k.kier)) >= st : Math.abs(q.i - k.i) >= ile));
+  for (const k of l) if (w.length < 3 && ((k.y > l[0].y - 1.2 && dalej(k, 25, 2)) || (k.y > l[0].y - 1.7 && punkty(k.y) >= 58 && dalej(k, 60, 5)))) w.push(k);
+  return w;
+}

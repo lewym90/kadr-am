@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Kadr AM</title>
+<meta name="claude:search" content="Aplikacja aparatu do zdjęć nieruchomości na iPhone'a. Prowadzi przez listę ujęć, pilnuje poziomu, światła i porządku, sama robi zdjęcie, prostuje ściany, poprawia kolory, ocenia oraz pakuje zdjęcia do ogłoszenia. Jasny wygląd ze złotem, czarny ekran aparatu. Inne nazwy: real estate camera, asystent sesji zdjęciowej.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kadr AM">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#F5F3F1">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="ikony/192.png">
+<link rel="apple-touch-icon" href="ikony/180.png">
+<link rel="stylesheet" href="fonty/fonty.css">
+<link rel="stylesheet" href="kadr.css">
+</head>
+<body>
+<main id="ekran"></main>
+<section id="aparat" hidden aria-label="Aparat">
+  <div class="wizjer">
+    <video id="video" playsinline muted autoplay></video>
+    <svg id="nakladka" aria-hidden="true"></svg>
+    <figure id="cel" hidden><img alt=""><figcaption>Celuj tak</figcaption></figure>
+    <div id="blysk"></div>
+  </div>
+  <header class="ap-gora">
+    <button class="szklo okr" id="ap-zamknij" aria-label="Zakończ fotografowanie"><svg><use href="#i-x"/></svg></button>
+    <button class="szklo ap-ujecie" id="ap-ujecie"></button>
+    <button class="szklo okr" id="ap-glos" aria-label="Podpowiedzi głosem"><svg><use href="#i-glos"/></svg></button>
+  </header>
+  <p id="trener" role="status" aria-live="polite"></p>
+  <footer class="ap-dol">
+    <div class="ob" id="ap-ob" role="group" aria-label="Obiektyw"></div>
+    <div class="ap-rzad">
+      <button class="ap-mini" id="ap-mini" aria-label="Pokaż ostatnie zdjęcie"></button>
+      <button id="spust" aria-label="Zrób zdjęcie"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="39" class="tor"/><circle cx="42" cy="42" r="39" class="luk" pathLength="100"/></svg><i></i></button>
+      <button class="szklo okr" id="ap-auto" aria-pressed="true">Auto</button>
+    </div>
+    <div class="ap-pas"><button class="szklo" id="ap-mistrz" hidden>Poradź mi</button><button class="szklo" id="ap-pomin">Pomiń</button></div>
+  </footer>
+  <div class="skan-dol"><div id="skan-ile" aria-hidden="true"></div><button class="glowny" id="skan-ok">Pokazałem wszystko</button><button class="lacze jasne" id="skan-nie">Anuluj</button></div>
+  <div id="karta" hidden></div>
+</section>
+<div id="dymek" role="status" aria-live="polite" hidden></div>
+<dialog id="okno"></dialog>
+<input type="file" id="pliki" accept="image/*" multiple hidden>
+<svg hidden>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-glos" viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6L7 10zM16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/></symbol>
+  <symbol id="i-wstecz" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-dalej" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-aparat" viewBox="0 0 24 24"><path d="M4 8h3l1.5-2.5h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.6"/></symbol>
+</svg>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
