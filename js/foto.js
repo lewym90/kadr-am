@@ -7,10 +7,16 @@ import { dopasuj, maly, wycinek, wym } from './uklad.js';
 let wpadki = 0; // po dwóch wpadkach z rzędu nie traćmy czasu, do końca pracy aparatu wystarczy film
 export const odNowa = () => (wpadki = 0);
 const limit = (p, ms) => Promise.race([p, new Promise((_, zle) => setTimeout(() => zle(new Error('Aparat nie odpowiedział')), ms))]);
+// Bez podanego rozmiaru Safari może wybrać mniejsze zdjęcie, więc zawsze prosimy o największe, jakie daje dany obiektyw.
+const rozmiary = new WeakMap();
+async function najwieksze(tor, ic) {
+  if (!rozmiary.has(tor)) { const c = await limit((async () => ic.getPhotoCapabilities())(), 2500).catch(() => null); if (!c?.imageWidth?.max || !c?.imageHeight?.max) return {}; rozmiary.set(tor, { imageWidth: c.imageWidth.max, imageHeight: c.imageHeight.max }); }
+  return rozmiary.get(tor);
+}
 const ostrosc = (i, rot = 0) => { const [w, h] = wym(i, rot), c = wycinek(i, rot, 0, 0, w, 1600, Math.round(1600 * h / w)), o = ostroscPelna(c.getContext('2d').getImageData(0, 0, c.width, c.height)); c.width = c.height = 0; return o; };
 async function jedno(wzor, ostrWzoru) {
-  const ic = new ImageCapture(K.kamera.tor); let blob;
-  try { blob = await limit(ic.takePhoto({ fillLightMode: 'off' }), 6000); } catch (e) { if (!/^(NotSupported|Type|Constraint|Overconstrained)/.test(e.name)) throw e; blob = await limit(ic.takePhoto(), 6000); }
+  const tor = K.kamera.tor, ic = new ImageCapture(tor), rozmiar = await najwieksze(tor, ic), nieZna = (e) => /^(NotSupported|Type|Constraint|Overconstrained)/.test(e.name); let blob;
+  try { blob = await limit(ic.takePhoto({ ...rozmiar, fillLightMode: 'off' }), 6000); } catch (e) { if (!nieZna(e)) throw e; blob = await limit(ic.takePhoto(rozmiar), 6000).catch((e2) => { if (!nieZna(e2)) throw e2; return limit(ic.takePhoto(), 6000); }); }
   const i = await obraz(blob);
   try {
     // zdjęcie musi pokazywać to samo co podgląd: ten sam obiektyw i dobrze obrócone
