@@ -2,7 +2,7 @@
 import { rozumie, prawie } from './rozumie.js';
 const adres = (p) => new URL(`../glos/${p}`, import.meta.url).href;
 // → stan: 'brak' | 'laduje' | 'slucha' | 'bez mikrofonu' | 'bez modelu'
-export const asystent = { stan: 'brak', mowi: false, slysze: '', naPolecenie: null, naNiezrozumiale: null, naStan: null };
+export const asystent = { stan: 'brak', mowi: false, slysze: '', mikrofon: null, naPolecenie: null, naNiezrozumiale: null, naStan: null };
 const zmien = (s) => { asystent.stan = s; asystent.naStan?.(); };
 let ctx = null, tor = null, wezel = null, model = null, rozpoznawacz = null, nr = 0;
 
@@ -41,9 +41,8 @@ export function odblokuj() {
 const skrypt = () => (window.Vosk ? Promise.resolve() : new Promise((ok, zle) => { const s = document.createElement('script'); s.src = adres('vosk.js'); s.onload = ok; s.onerror = () => { s.remove(); zle(new Error('Brak pliku asystenta.')); }; document.head.append(s); }));
 export async function sluchaj() {
   const moj = ++nr; zmien('laduje');
-  try { if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; } catch { /* starsze Safari */ }
-  let s;
-  try { s = await navigator.mediaDevices.getUserMedia({ video: false, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true, channelCount: 1 } }); }
+  let s; // mikrofon daje aparat, bo oba muszą być włączone jedną prośbą
+  try { const t = await asystent.mikrofon(); if (!t) throw Object.assign(new Error('Brak zgody'), { name: 'NotAllowedError' }); s = new MediaStream([t]); }
   catch (e) { console.warn('mikrofon', e.name); if (moj === nr) zmien('bez mikrofonu'); return false; }
   if (moj !== nr) { s.getTracks().forEach((t) => t.stop()); return false; }
   tor = s.getAudioTracks()[0]; tor.onended = () => { if (moj === nr && !document.hidden) wznow(); };
@@ -74,7 +73,7 @@ function uslyszane({ text, result = [] }) {
   if (!p) { if (pewnosc > 0.4 && prawie(t)) asystent.naNiezrozumiale?.(t); return; } if (pewnosc < (PROG[p.co] ?? 0.22)) return; asystent.slysze = NAZWA[p.co] || t; asystent.naStan?.(); asystent.naPolecenie?.(p, t);
 }
 function odlacz() { try { wezel?.forEach((w) => w.disconnect()); if (wezel?.[1].port) wezel[1].port.onmessage = null; } catch { /* już odłączony */ } wezel = null; if (tor) tor.onended = null; tor?.stop(); tor = null; try { rozpoznawacz?.remove(); } catch { /* wątek już nie żyje */ } rozpoznawacz = null; }
-const wznow = () => { odlacz(); return sluchaj(); };
+export const wznow = () => { odlacz(); return sluchaj(); };
 export async function poPowrocie() { if (asystent.stan === 'slucha' && tor?.readyState !== 'live') await wznow(); else if (ctx?.state !== 'running') await ctx?.resume?.().catch(() => {}); }
 export function wylacz() { // model też znika z pamięci, bo zaraz potrzebuje jej obróbka zdjęć
   nr++; odlacz(); try { model?.terminate(); } catch { /* już zamknięty */ } model = null; asystent.slysze = ''; ctx?.suspend?.().catch(() => {}); try { if (navigator.audioSession) navigator.audioSession.type = 'auto'; } catch { /* starsze Safari */ } zmien('brak');

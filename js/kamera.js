@@ -26,21 +26,41 @@ export const czujnikZywy = () => (kamera.czujnik && performance.now() - kamera.c
 
 export const kierunek = () => (czujnikZywy() ? kamera.kier ?? null : null);
 
-export async function wlacz(video) {
+// Obraz i dźwięk bierzemy zawsze jedną prośbą: gdy Safari dostaje osobną prośbę o mikrofon, potrafi zgasić aparat na czarno.
+// odNowa: zamyka to, co jest, i otwiera od zera (gdy obraz zgasł albo dochodzi mikrofon)
+let otwieranie = null;
+export function wlacz(video, opcje = {}) { const p = (otwieranie || Promise.resolve()).catch(() => {}).then(() => otworz(video, opcje)); otwieranie = p; return p; }
+async function otworz(video, { dzwiek = false, odNowa = false } = {}) {
   if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('brak'), { name: 'NotFoundError' });
   kamera.video = video;
-  if (kamera.tor?.readyState === 'live') { video.srcObject = kamera.strumien; await video.play().catch(() => {}); return; }
-  const otworz = async (co) => { const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { ...MAKS, ...co } }); return { s, t: s.getVideoTracks()[0] }; };
-  let { s, t } = await otworz({ facingMode: { ideal: 'environment' } });
+  if (kamera.tor?.readyState === 'live' && !odNowa) { if (video.srcObject !== kamera.strumien) video.srcObject = kamera.strumien; await video.play().catch(() => {}); return; }
+  zamknijTory(); let glos = dzwiek && !kamera.odmowa;
+  if (glos) try { if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; } catch { /* starsze Safari */ }
+  const popros = async (co) => {
+    const video = { ...MAKS, ...co }, audio = { echoCancellation: false, noiseSuppression: false, autoGainControl: true, channelCount: 1 };
+    let s; try { s = await navigator.mediaDevices.getUserMedia({ audio: glos ? audio : false, video }); } catch (e) { if (!glos) throw e; glos = false; if (e.name === 'NotAllowedError') kamera.odmowa = true; s = await navigator.mediaDevices.getUserMedia({ audio: false, video }); } // bez zgody na mikrofon aparat ma działać dalej
+    return { s, t: s.getVideoTracks()[0] };
+  }, stop = (s) => s.getTracks().forEach((q) => q.stop());
+  let { s, t } = await popros({ facingMode: { ideal: 'environment' } });
   if (!((zakres(t)?.min ?? 1) <= 0.6)) { // szukamy kamery łączącej wszystkie obiektywy albo ultraszerokiej
     const tyl = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput' && !/front|przed|user|facetime/i.test(d.label));
     kamera.urzadzenia = tyl;
     const lepsza = tyl.find((d) => /triple|potr[oó]j/i.test(d.label)) || tyl.find((d) => /dual wide|podw[oó]jn\S* szerok/i.test(d.label));
-    if (lepsza && lepsza.deviceId !== t.getSettings().deviceId) { const bylo = t.getSettings().deviceId; t.stop(); try { ({ s, t } = await otworz({ deviceId: { exact: lepsza.deviceId } })); } catch { ({ s, t } = await otworz(bylo ? { deviceId: { ideal: bylo } } : { facingMode: 'environment' })); } }
+    if (lepsza && lepsza.deviceId !== t.getSettings().deviceId) { const bylo = t.getSettings().deviceId; stop(s); try { ({ s, t } = await popros({ deviceId: { exact: lepsza.deviceId } })); } catch { ({ s, t } = await popros(bylo ? { deviceId: { ideal: bylo } } : { facingMode: 'environment' })); } }
     kamera.ultra = tyl.find((d) => /ultra/i.test(d.label))?.deviceId || null; kamera.zwykla = t.getSettings().deviceId;
   }
-  kamera.strumien = s; kamera.tor = t; kamera.ob = 1; ustalZoomy();
-  video.srcObject = s; await video.play().catch(() => {});
+  kamera.mik = s.getAudioTracks()[0] || null; kamera.strumien = new MediaStream([t]); kamera.tor = t; kamera.ob = 1; kamera.obT = performance.now(); ustalZoomy();
+  video.srcObject = kamera.strumien; await video.play().catch(() => {});
+}
+function zamknijTory() { kamera.tor?.stop(); kamera.mik?.stop(); kamera.tor = kamera.mik = kamera.strumien = null; if (kamera.video) kamera.video.srcObject = null; }
+// czy podgląd naprawdę żyje → 'ok' | 'stoi' (wstrzymany film) | 'zgasl' (Safari odcięło aparat) | 'czarny' (przychodzą same czarne klatki)
+const plZycie = document.createElement('canvas'); plZycie.width = 24; plZycie.height = 18; let ostCzas = -1, ostZmiana = 0;
+export function zycie() {
+  const v = kamera.video, t = kamera.tor, teraz = performance.now(); if (!v || !t) return 'zgasl';
+  if (t.readyState !== 'live' || t.muted) return 'zgasl'; if (v.paused) return 'stoi';
+  if (v.currentTime !== ostCzas) { ostCzas = v.currentTime; ostZmiana = teraz; } if (!v.videoWidth || teraz - ostZmiana > 2500) return 'zgasl';
+  const g = plZycie.getContext('2d', { willReadFrequently: true }); g.drawImage(v, 0, 0, 24, 18); const d = g.getImageData(0, 0, 24, 18).data; let m = 0; for (let i = 0; i < d.length; i += 4) m = Math.max(m, d[i], d[i + 1], d[i + 2]);
+  return m <= 6 ? 'czarny' : 'ok';
 }
 function ustalZoomy() {
   const z = zakres(kamera.tor); kamera.zakres = z;
@@ -58,7 +78,7 @@ export async function obiektyw(v) {
 }
 // po zmianie obiektywu iPhone przez ok. pół sekundy oddaje jeszcze stary kadr (zmierzone 29.12.2026)
 export const ustalony = async () => { const t = 1100 - (performance.now() - (kamera.obT ?? -1e6)); if (t > 0) await new Promise((r) => setTimeout(r, t)); };
-export function wylacz() { kamera.tor?.stop(); kamera.strumien = kamera.tor = null; if (kamera.video) kamera.video.srcObject = null; }
+export function wylacz() { zamknijTory(); }
 
 // blokada obrotu ekranu: obraz przychodzi pionowo, choć telefon leży poziomo — wtedy obracamy sami
 function obrotKlatki() { const v = kamera.video, c = czujnikZywy(); return c?.poziomo && v.videoHeight > v.videoWidth ? c.strona : 0; }

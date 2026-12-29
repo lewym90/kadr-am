@@ -62,8 +62,9 @@ dialog { border: 0; padding: 24px 20px calc(var(--d) + 20px); border-radius: 26p
 #dymek { position: fixed; z-index: 30; left: 50%; bottom: calc(var(--d) + 96px); translate: -50% 0; width: max-content; max-width: calc(100% - 36px); padding: 12px 18px; border-radius: 16px; background: #1F1D1Af2; color: #fff; font-weight: 500; }
 
 /* aparat */
-#aparat { position: fixed; inset: 0; z-index: 10; background: #000; color: #fff; overflow: hidden; display: grid; grid-template: auto auto 1fr auto / 1fr; grid-template-areas: "gora" "wizjer" "trener" "dol"; padding: calc(var(--g) + 8px) 0 calc(var(--d) + 8px); }
-.wizjer { grid-area: wizjer; position: relative; aspect-ratio: 3/4; max-height: 62vh; margin: 8px auto 0; width: 100%; overflow: hidden; background: #0c0b0a; } .wizjer.poz { aspect-ratio: 4/3; }
+#aparat { position: fixed; inset: 0; z-index: 10; background: #000; color: #fff; overflow: hidden; display: grid; grid-template: auto auto 1fr auto / 1fr; grid-template-areas: "gora" "wizjer" "trener" "dol"; padding: calc(var(--g) + 20px) 0 calc(var(--d) + 4px); }
+html.ciemny, html.ciemny body { background: #000; }
+.wizjer { grid-area: wizjer; position: relative; aspect-ratio: 3/4; max-height: 48vh; margin: 8px auto 0; width: 100%; overflow: hidden; background: #0c0b0a; } .wizjer.poz { aspect-ratio: 4/3; }
 .wizjer video { width: 100%; height: 100%; object-fit: contain; display: block; } #nakladka { position: absolute; inset: 0; width: 100%; height: 100%; }
 #nakladka .tr { stroke: #ffffff45; stroke-width: 1; } #nakladka .hor { stroke: #fff; stroke-width: 2.5; } #nakladka .cel { stroke: #ffffffa0; stroke-width: 2.5; } #nakladka.ok .hor, #nakladka.ok .cel { stroke: #5CE07F; } #nakladka text { fill: #fff; stroke: #000b; stroke-width: 4px; paint-order: stroke; font: 600 15px Archivo, sans-serif; text-anchor: middle; } #nakladka rect { stroke: #FFB547; stroke-width: 2; } #nakladka .rz { text-anchor: start; font-size: 13px; }
 #blysk { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; } #blysk.b { animation: bl .32s ease-out; } @keyframes bl { from { opacity: .85; } }
@@ -93,7 +94,7 @@ dialog { border: 0; padding: 24px 20px calc(var(--d) + 20px); border-radius: 26p
 .skan-dol { display: none; grid-area: dol; padding: 0 16px 8px; gap: 10px; justify-items: center; } .skan .skan-dol { display: grid; } .skan .ap-dol, .skan #nakladka { display: none; } #skan-ile { min-height: 24px; color: #cfc8bc; font-size: 15px; }
 .duzy { width: 52px; height: 52px; border-width: 5px; }
 @media (orientation: landscape) and (max-height: 620px) { .kar.bez { grid-template-columns: 1fr; max-width: 620px; } .kar figure img { max-height: calc(100vh - 28px); } .kar ol { gap: 8px; } .skan-dol { padding: 0 0 6px 10px; } .skan-dol .glowny { font-size: 14px; min-height: 48px; padding: 0 8px; }  .kar .glowny { position: sticky; bottom: 0; min-height: 46px; } #karta { padding-top: 12px; padding-bottom: 12px; } }
-#aparat:not([hidden]) ~ #dymek { bottom: auto; top: calc(var(--g) + 12px); }
+#aparat #dymek, #aparat:not([hidden]) ~ #dymek { bottom: auto; top: calc(var(--g) + 12px); }
 #dymek { pointer-events: none; }
 .kar-x { position: fixed; z-index: 1; top: calc(var(--g) + 8px); right: max(12px, var(--p)); }
 .galeria { display: grid; gap: 18px; } .galeria img { width: 100%; display: block; border-radius: 14px; background: #ddd; -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto; } .galeria button { width: 100%; margin-top: 8px; }
@@ -129,3 +130,34 @@ dialog.t-pelny { position: fixed; inset: 0; width: 100%; height: 100dvh; max-wid
 #ap-slucham { margin-bottom: 38px; } #aparat:has(#karta:not([hidden])) #ap-slucham { position: absolute; left: calc(var(--l) + 12px); top: calc(var(--g) + 12px); margin: 0; z-index: 9; max-width: calc(100% - 90px - var(--l)); background: #3a332a; }
 .braki { margin-top: 16px; padding: 16px; border-radius: 18px; background: var(--zloto-t); display: grid; gap: 8px; } .braki h2 { margin: 0 0 2px; } .braki p { margin: 0; }
 .braki > div { display: flex; align-items: stretch; background: #fff; border-radius: 13px; } .braki > div > button:first-child { flex: 1; min-width: 0; min-height: 52px; padding: 10px 14px; text-align: left; display: grid; gap: 2px; align-content: center; } .braki span { font-size: 15px; line-height: 1.35; } .braki .ikona { flex: none; width: 48px; display: grid; place-items: center; opacity: .55; }
+
+/* blokada obrotu ekranu, a telefon trzymany w poprzek: ekran aparatu obracamy sami, obraz z aparatu zostaje na miejscu.
+   Reguły poniżej to te same, co dla ekranu poziomego, z zamienionymi szerokością i wysokością. */
+html.bok { --g: 0px; --d: 0px; --l: env(safe-area-inset-top, 0px); --p: env(safe-area-inset-bottom, 0px); --obr: 90deg; } html.bok.odwr { --l: env(safe-area-inset-bottom, 0px); --p: env(safe-area-inset-top, 0px); --obr: -90deg; }
+html.bok #aparat { grid-template: auto 1fr auto / 1fr minmax(212px, 27vh); grid-template-areas: "wizjer gora" "wizjer trener" "wizjer dol"; padding: 0 max(8px, var(--p)) calc(var(--d) / 2) var(--l); }
+html.bok .wizjer, html.bok .wizjer.poz { grid-row: 1 / -1; height: 100%; max-height: none; width: 100%; aspect-ratio: auto; margin: 0; }
+html.bok .ap-gora { padding: 8px 0 0 8px; }
+html.bok .ap-ujecie { flex: 1; padding: 4px 8px; font-size: 14px; }
+html.bok .okr { width: 44px; height: 44px; }
+html.bok #trener { font-size: 19px; padding: 4px 8px; }
+html.bok .ap-dol { gap: 6px; padding: 0 0 6px 10px; }
+html.bok #spust { width: 72px; height: 72px; }
+html.bok .ap-mini { width: 52px; height: 52px; }
+html.bok .szklo { font-size: 13px; padding: 0 10px; }
+html.bok .okr.szklo { padding: 0; }
+html.bok .ob button { min-width: 44px; }
+html.bok .kar { grid-template-columns: 1fr 1.25fr; align-items: center; }
+html.bok .kar .plan { max-height: 70vw; }
+html.bok .kar .tresc { display: grid; gap: 10px; }
+html.bok .kar h2 { font-size: 27px; }
+html.bok .kar.bez { grid-template-columns: 1fr; max-width: 620px; }
+html.bok .kar figure img { max-height: calc(100vw - 28px); }
+html.bok .kar ol { gap: 8px; }
+html.bok .skan-dol { padding: 0 0 6px 10px; }
+html.bok .skan-dol .glowny { font-size: 14px; min-height: 48px; padding: 0 8px; }
+html.bok .kar .glowny { position: sticky; bottom: 0; min-height: 46px; }
+html.bok #karta { padding-top: 12px; padding-bottom: 12px; }
+html.bok #ap-slucham { grid-area: auto; grid-column: 1; grid-row: 1 / -1; }
+html.bok #aparat { inset: auto; left: 50%; top: 50%; width: 100vh; height: 100vw; transform: translate(-50%, -50%) rotate(var(--obr)); }
+html.bok .wizjer { container-type: size; } html.bok .wizjer video { position: absolute; left: 50%; top: 50%; width: 100cqh; height: 100cqw; transform: translate(-50%, -50%) rotate(calc(-1 * var(--obr))); }
+html.bok dialog:not(.t-pelny) { position: fixed; inset: auto; left: 50%; top: 50%; margin: 0; width: min(620px, 86vh); max-width: none; max-height: 94vw; padding: 20px; border-radius: 26px; transform: translate(-50%, -50%) rotate(var(--obr)); }
