@@ -49,6 +49,7 @@ async function otworz(video, { dzwiek = false, odNowa = false } = {}) {
     if (lepsza && lepsza.deviceId !== t.getSettings().deviceId) { const bylo = t.getSettings().deviceId; stop(s); try { ({ s, t } = await popros({ deviceId: { exact: lepsza.deviceId } })); } catch { ({ s, t } = await popros(bylo ? { deviceId: { ideal: bylo } } : { facingMode: 'environment' })); } }
     kamera.ultra = tyl.find((d) => /ultra/i.test(d.label))?.deviceId || null; kamera.zwykla = t.getSettings().deviceId;
   }
+  t.onmute = () => kamera.naPrzerwe?.(true); t.onunmute = () => kamera.naPrzerwe?.(false);
   kamera.mik = s.getAudioTracks()[0] || null; kamera.strumien = new MediaStream([t]); kamera.tor = t; kamera.ob = 1; kamera.obT = performance.now(); ustalZoomy();
   video.srcObject = kamera.strumien; await video.play().catch(() => {});
 }
@@ -78,7 +79,7 @@ export async function obiektyw(v) {
 }
 // po zmianie obiektywu iPhone przez ok. pół sekundy oddaje jeszcze stary kadr (zmierzone 29.12.2026)
 export const ustalony = async () => { const t = 1100 - (performance.now() - (kamera.obT ?? -1e6)); if (t > 0) await new Promise((r) => setTimeout(r, t)); };
-export function wylacz() { zamknijTory(); }
+export function wylacz() { zamknijTory(); try { if (navigator.audioSession) navigator.audioSession.type = 'auto'; } catch { /* starsze Safari */ } }
 
 // blokada obrotu ekranu: obraz przychodzi pionowo, choć telefon leży poziomo — wtedy obracamy sami
 function obrotKlatki() { const v = kamera.video, c = czujnikZywy(); return c?.poziomo && v.videoHeight > v.videoWidth ? c.strona : 0; }

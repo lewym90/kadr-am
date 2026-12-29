@@ -5,7 +5,7 @@ export async function wczytaj() { if (stan !== 'brak') return stan === 'gotowe';
 const zbior = (...a) => new Set(a);
 const K = { osoba: 1, tv: 38, obraz: 17, lustro: 80, grzejnik: 176, recznik: 70, sedes: 154, lozko: 76, };
 // [numery, nazwa na ekranie, co zabrać, próg pewności, waga, gdzie to nie przeszkadza]
-const RZECZY = [
+export const RZECZY = [
   [zbior(2, 4, 23, 30, 46, 52, 58, 149), 'buty', 'buty', 0.45, 9, 'garderoba'],
   [zbior(45), 'kosz', 'kosz na śmieci', 0.45, 9], [zbior(49), 'wiadro', 'wiadro', 0.55, 8, 'ogrod'],
   [zbior(162), 'środki czystości', 'środki czystości', 0.5, 9], [zbior(270), 'miotła', 'miotłę', 0.45, 9], [zbior(336), 'mop', 'mop', 0.45, 9],
@@ -19,7 +19,7 @@ const RZECZY = [
   [zbior(287, 293, 284, 328, 357, 158, 300), 'narzędzia', 'narzędzia', 0.5, 8], [zbior(193), 'wózek inwalidzki', 'wózek inwalidzki', 0.6, 5],
   [zbior(93), 'pies', 'psa', 0.5, 10], [zbior(140), 'kot', 'kota', 0.5, 10],
 ];
-const POZA = [[zbior(6, 35, 50, 127, 88, 66), 'samochód', 'samochód', 0.55, 7], [zbior(59), 'motocykl', 'motocykl', 0.55, 7], [zbior(67), 'pachołek', 'pachołek', 0.55, 6], [zbior(70), 'pranie', 'pranie', 0.45, 8]];
+export const POZA = [[zbior(6, 35, 50, 127, 88, 66), 'samochód', 'samochód', 0.55, 7], [zbior(59), 'motocykl', 'motocykl', 0.55, 7], [zbior(67), 'pachołek', 'pachołek', 0.55, 6], [zbior(70), 'pranie', 'pranie', 0.45, 8]];
 const NACZYNIA = zbior(11, 16, 27, 89, 94, 85), BUTELKI = zbior(9, 65), SPRZETY = zbior(210, 214, 236, 278, 315, 123, 96);
 const pole = (q) => q.w * q.h, wSrodku = (q, r, l = 0) => { const x = q.x + q.w / 2, y = q.y + q.h / 2; return x > r.x - l && x < r.x + r.w + l && y > r.y - l && y < r.y + r.h + l; };
 const pokrycie = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)) / (pole(a) || 1);

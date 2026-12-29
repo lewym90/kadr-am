@@ -83,8 +83,8 @@ export function trener(s) {
   const zObrazu = !czujnik && m.pewne;
   const roll = czujnik ? czujnik.roll : zObrazu ? -m.obrot : 0;
   const pitch = czujnik ? czujnik.pitch : zObrazu ? pochylenie(m.piony, m.W || 4, m.H || 3, ob) : 0;
-  if (Math.abs(pitch) > (czujnik ? 1.5 : 5)) return { t: pitch > 0 ? '↓ Celuj trochę niżej' : '↑ Celuj trochę wyżej', co: 'pion', roll, pitch };
-  if (Math.abs(roll) > (czujnik ? 1 : 1.5)) return { t: roll > 0 ? '↻ Przechyl telefon w prawo' : '↺ Przechyl telefon w lewo', co: 'poziom', roll, pitch };
+  if (Math.abs(pitch) > (czujnik ? 2.5 : 5)) return { t: pitch > 0 ? '↓ Celuj trochę niżej' : '↑ Celuj trochę wyżej', co: 'pion', roll, pitch };
+  if (Math.abs(roll) > (czujnik ? 1.5 : 1.5)) return { t: roll > 0 ? '↻ Przechyl telefon w prawo' : '↺ Przechyl telefon w lewo', co: 'poziom', roll, pitch };
   if (wys === 'wysoko') return { t: '⇩ Trzymaj telefon niżej', co: 'wysokosc', roll, pitch };
   if (wys === 'nisko') return { t: '⇧ Trzymaj telefon wyżej', co: 'wysokosc', roll, pitch };
   if (wykryte.some((x) => x.co === 'person')) return { t: ludzie || 'Ktoś jest w kadrze albo w lustrze', co: 'ludzie', roll, pitch };

@@ -1,2 +1,4 @@
 vosk-browser 0.0.8 (Ciaran O'Reilly i współautorzy), Apache License 2.0.
 Model mowy: vosk-model-small-pl-0.22 (Alpha Cephei), Apache License 2.0, zmieniony: zamiast słownika całego języka zawiera graf samych poleceń Kadr AM i częstych polskich słów.
+
+mowa.bin: nagrania zrobione programem Piper glosem pl_PL-gosia-medium (zbior glosu CC0; model dostrojony z bazy lessac).

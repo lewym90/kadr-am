@@ -1,5 +1,6 @@
-// Asystent głosowy: mówi głosem iPhone'a i słucha poleceń modelem, który działa w telefonie. Dźwięk nigdzie nie wychodzi i nie jest zapisywany.
+// Asystent głosowy: mówi z własnych nagrań i słucha poleceń modelem, który działa w telefonie. Dźwięk nigdzie nie wychodzi i nie jest zapisywany.
 import { rozumie, prawie } from './rozumie.js';
+import * as MOWA from './mowa.js';
 const adres = (p) => new URL(`../glos/${p}`, import.meta.url).href;
 // → stan: 'brak' | 'laduje' | 'slucha' | 'bez mikrofonu' | 'bez modelu'
 export const asystent = { stan: 'brak', mowi: false, slysze: '', mikrofon: null, naPolecenie: null, naNiezrozumiale: null, naStan: null };
@@ -7,8 +8,6 @@ const zmien = (s) => { asystent.stan = s; asystent.naStan?.(); };
 let ctx = null, tor = null, wezel = null, model = null, rozpoznawacz = null, nr = 0;
 
 // ---------- mówienie ----------
-const jakosc = (v) => (/premium|siri|natural/i.test(v.name) ? 3 : /enhanced|rozszerz/i.test(v.name) ? 2 : 1);
-const glosPl = () => { try { return speechSynthesis.getVoices().filter((v) => /^pl/i.test(v.lang)).sort((a, b) => jakosc(b) - jakosc(a))[0] || null; } catch { return null; } };
 let teraz = null, nastepna = null, zegar = 0, koniecMowy = 0;
 export const ostatnie = { t: '' };
 export const cisza = () => (asystent.mowi || nastepna ? 0 : performance.now() - koniecMowy);
@@ -18,15 +17,13 @@ export function powiedz(t, { pilne = false, pamietaj = true } = {}) {
   if (asystent.mowi && !pilne) { nastepna = t; return; }
   nastepna = null; zacznij(t);
 }
-function zacznij(t) {
-  try {
-    speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t), v = glosPl(); u.lang = 'pl-PL'; if (v) u.voice = v; u.rate = 1.05; teraz = u; asystent.mowi = true;
-    const koniec = () => { if (teraz !== u) return; clearTimeout(zegar); teraz = null; asystent.mowi = false; koniecMowy = performance.now(); const n = nastepna; nastepna = null; if (n) zacznij(n); else asystent.naStan?.(); };
-    u.onend = u.onerror = koniec; clearTimeout(zegar); zegar = setTimeout(koniec, 2500 + t.length * 110); // Safari potrafi zgubić koniec zdania
-    speechSynthesis.speak(u); asystent.naStan?.();
-  } catch { asystent.mowi = false; }
+async function zacznij(t) {
+  MOWA.cicho(); clearTimeout(zegar); asystent.naMowe?.(t); const u = {}; teraz = u; asystent.mowi = true; asystent.naStan?.();
+  const koniec = () => { if (teraz !== u) return; clearTimeout(zegar); teraz = null; asystent.mowi = false; koniecMowy = performance.now(); const n = nastepna; nastepna = null; if (n) zacznij(n); else { asystent.naStan?.(); if (asystent.stan === 'brak') ctx?.suspend?.().catch(() => {}); } };
+  let ile = 0; try { ile = await MOWA.graj(ctx, t, () => teraz === u); } catch (e) { console.warn('mowa', e); }
+  if (teraz === u) { if (ile) zegar = setTimeout(koniec, ile * 1000); else koniec(); }
 }
-export function zamilknij() { nastepna = null; teraz = null; clearTimeout(zegar); asystent.mowi = false; koniecMowy = performance.now(); try { speechSynthesis.cancel(); } catch { /* brak głosu */ } }
+export function zamilknij() { nastepna = null; teraz = null; clearTimeout(zegar); asystent.mowi = false; koniecMowy = performance.now(); MOWA.cicho(); }
 export function sygnal(hz = 880, ms = 120) { // krótki dźwięk zamiast słów
   if (!ctx || ctx.state !== 'running') return; const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime; o.frequency.value = hz; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.25, t + 0.01); g.gain.linearRampToValueAtTime(0, t + ms / 1000); o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + ms / 1000 + 0.02); gluchyDo = Math.max(gluchyDo, performance.now() + ms + 80);
 }
@@ -36,7 +33,7 @@ let gluchyDo = 0;
 // wołane prosto z dotknięcia: iPhone tylko wtedy pozwala włączyć dźwięk
 export function odblokuj() {
   try { ctx ??= new (window.AudioContext || window.webkitAudioContext)(); ctx.resume?.(); } catch { ctx = null; }
-  try { if (!speechSynthesis.speaking) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch { /* brak głosu */ }
+MOWA.wczytaj();
 }
 const skrypt = () => (window.Vosk ? Promise.resolve() : new Promise((ok, zle) => { const s = document.createElement('script'); s.src = adres('vosk.js'); s.onload = ok; s.onerror = () => { s.remove(); zle(new Error('Brak pliku asystenta.')); }; document.head.append(s); }));
 export async function sluchaj() {
@@ -76,5 +73,5 @@ function odlacz() { try { wezel?.forEach((w) => w.disconnect()); if (wezel?.[1].
 export const wznow = () => { odlacz(); return sluchaj(); };
 export async function poPowrocie() { if (asystent.stan === 'slucha' && tor?.readyState !== 'live') await wznow(); else if (ctx?.state !== 'running') await ctx?.resume?.().catch(() => {}); }
 export function wylacz() { // model też znika z pamięci, bo zaraz potrzebuje jej obróbka zdjęć
-  nr++; odlacz(); try { model?.terminate(); } catch { /* już zamknięty */ } model = null; asystent.slysze = ''; ctx?.suspend?.().catch(() => {}); try { if (navigator.audioSession) navigator.audioSession.type = 'auto'; } catch { /* starsze Safari */ } zmien('brak');
+  nr++; odlacz(); try { model?.terminate(); } catch { /* już zamknięty */ } model = null; asystent.slysze = ''; ctx?.suspend?.().catch(() => {}); zmien('brak');
 }

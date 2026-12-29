@@ -238,9 +238,10 @@ async function wgraj(pliki) {
 // dodatkowe miejsce na jedną próbę; jeśli zdjęcie nie powstanie, znika przy zamknięciu aparatu
 function nowaProba(s, kp) { const ile = s.dodatkowe?.[kp] || 0, x = miejsceW(s, kp); if ((s.dodatkowe?.[kp] || 0) > ile) A.proby = [...(A.proby || []), kp]; DB.zapisz('sesje', s.id, s).catch(() => {}); return x.klucz; }
 function sprzatnijProby(s) { for (const kp of A.proby || []) { const x = listaUjec(s).filter((q) => q.kp === kp && q.q.dodatkowe && !zSesji(s).some((f) => f.klucz === q.klucz)).at(-1); if (x) zwolnijMiejsce(s, x.klucz); } A.proby = []; DB.zapisz('sesje', s.id, s).catch(() => {}); }
-const A = { ujecie: null, m: null, wyk: [], dobrze: 0, petla: 0, zajety: false, auto: pamiec.get('auto') !== '0', glos: pamiec.get('glos') === '1', rob: false, porada: '' };
+const A = { ujecie: null, m: null, wyk: [], dobrze: 0, petla: 0, zajety: false, auto: pamiec.get('auto') !== '0', glos: false, rob: false, porada: '' };
 async function aparat(klucz) {
   const u = listaUjec(S.sesja); A.ujecie = u.find((x) => x.klucz === klucz) || u[0];
+  A.glos = false; A.auto = pamiec.get('auto') !== '0'; // asystent rusza tylko wtedy, gdy ktoś go włączy przyciskiem
   A.czekajDo = performance.now() + 20000; A.ostatnie = null; A.cicho = false; A.mowiona = ''; nowyKadr(); pamiec.set('wroc', `${S.sesja.id}|${A.ujecie.klucz}`); D.hidden = true; ap.hidden = false; ciemnyEkran(true); document.body.style.overflow = 'hidden'; $('.dol')?.remove(); karta(true);
   $('#ap-auto').setAttribute('aria-pressed', A.auto); $('#ap-glos').setAttribute('aria-pressed', A.glos); if (A.glos) ASY.odblokuj(); OKO.wczytaj().then((ok) => ok && R.wczytaj()); miniAparatu(); W.wczytaj(); praca.zrob('przygotuj').catch(() => {});
   try { await K.czujniki(); await K.zgody(); await K.wlacz($('#video'), { dzwiek: A.glos }); } catch (e) { zamknijAparat(); brakAparatu(e); return; }
@@ -251,15 +252,17 @@ async function aparat(klucz) {
 }
 // Safari potrafi zgasić aparat (mikrofon, powrót z tła, telefon, zrzut ekranu) i samo go nie włącza. Co chwilę sprawdzamy, czy obraz żyje.
 let straz = 0;
-ASY.asystent.mikrofon = async () => { if (K.kamera.odmowa) return null; if (K.kamera.mik?.readyState !== 'live') { await K.wlacz($('#video'), { dzwiek: true, odNowa: true }); await ustawObiektyw(); } return K.kamera.mik; };
+K.kamera.naPrzerwe = (tak) => { const c = $('#stop-klatka'); if (tak && pl480.width > 100 && !ap.hidden) { c.width = pl480.width; c.height = pl480.height; c.getContext('2d').drawImage(pl480, 0, 0); } c.hidden = !tak || ap.hidden || pl480.width < 101; };
+ASY.asystent.mikrofon = async () => { if (K.kamera.odmowa) return null; if (K.kamera.mik?.readyState !== 'live') { const ob = K.kamera.ob; K.kamera.naPrzerwe(true); A.naprawa = true; try { await K.wlacz($('#video'), { dzwiek: true, odNowa: true }); await ustawObiektyw(ob); } finally { A.naprawa = false; A.zle = 0; setTimeout(() => K.kamera.naPrzerwe(false), 350); } } return K.kamera.mik; };
 function pilnujObrazu() {
   clearInterval(straz); A.zle = 0; A.proba = 0; A.naprawa = false; A.obraz = true;
   straz = setInterval(async () => {
     if (ap.hidden) { clearInterval(straz); return; } if (document.hidden || A.naprawa) return;
     const s = K.zycie(), t = performance.now();
     if (s === 'ok') { if (!A.obraz) { A.obraz = true; A.mowiona = ''; $('#trener').textContent = ''; } A.zle = 0; if (t - (A.probaT || 0) > 8000) A.proba = 0; return; }
-    A.zle ||= t; if (s === 'stoi') $('#video').play().catch(() => {}); if (t - A.zle < 1000) return;
+    A.zle ||= t; if (s === 'stoi') $('#video').play().catch(() => {}); const przerwa = t - A.zle; if (przerwa < 1500) return;
     A.obraz = false; A.dobrze = 0; A.oko = A.rz = null; const e = $('#trener'); e.className = 'uw';
+    if (przerwa < 5000 && K.kamera.tor?.readyState === 'live') { e.textContent = 'Chwila, obraz zaraz wróci'; return; } // zwykle wraca sam; ponowne włączanie od razu tylko wydłużało przerwę
     if (A.proba >= 3) { e.textContent = s === 'czarny' ? 'Nic nie widzę. Sprawdź, czy nic nie zasłania obiektywu, i dotknij tutaj' : 'Aparat się zaciął. Dotknij tutaj'; if (A.glos && A.mowiona !== 'czarny') { A.mowiona = 'czarny'; mow('Nie widzę obrazu. Dotknij ekranu.'); } return; }
     if (A.proba && t - A.probaT < 2500) return;
     e.textContent = 'Chwila, włączam obraz ponownie'; A.proba++; A.probaT = t; await naprawObraz();
@@ -267,13 +270,13 @@ function pilnujObrazu() {
 }
 async function naprawObraz() {
   if (A.naprawa) return; A.naprawa = true; const ob = K.kamera.ob; A.skan?.stop('anuluj');
-  try { await K.wlacz($('#video'), { dzwiek: A.glos, odNowa: true }); await ustawObiektyw(ob); if (A.glos && ['slucha', 'bez mikrofonu'].includes(ASY.asystent.stan)) await ASY.wznow(); } catch (e) { console.warn('aparat', e.name); } finally { A.naprawa = false; A.zle = 0; }
+  try { await K.wlacz($('#video'), { dzwiek: A.glos, odNowa: true }); $('#stop-klatka').hidden = true; await ustawObiektyw(ob); if (A.glos && ['slucha', 'bez mikrofonu'].includes(ASY.asystent.stan)) await ASY.wznow(); } catch (e) { console.warn('aparat', e.name); } finally { A.naprawa = false; A.zle = 0; }
 }
 function brakAparatu(e) {
   const odm_ = e.name === 'NotAllowedError' || e.name === 'SecurityError';
   okno.innerHTML = `<h2>${odm_ ? 'Aparat jest tu zablokowany' : 'Nie widzę aparatu'}</h2><p>${window.claude ? 'W aplikacji Claude aparat na żywo nie działa. Otwórz tę stronę w Safari i zezwól na aparat.' : 'Zezwól na aparat w Safari: przycisk po lewej stronie adresu, potem Ustawienia witryny.'}</p><p>Możesz też zrobić zdjęcia zwykłym Aparatem i je wgrać. Rozpoznam pokoje, obrobię i ocenię tak samo.</p><div class="stos"><button class="glowny" data-a="wgraj">Wgraj zdjęcia z Aparatu</button><button class="drugi" data-a="zamknij">Zamknij</button></div>`; okno.showModal();
 }
-function zamknijAparat() { A.skan?.stop('anuluj'); ap.classList.remove('skan'); A.rob = false; clearTimeout(A.petla); cancelAnimationFrame(A.raf); A.zapytanie?.abort(); K.wylacz(); A.blok?.release?.().catch(() => {}); clearInterval(A.odliczanie); A.odliczanie = 0; ASY.zamilknij(); ASY.wylacz(); ap.hidden = true; clearInterval(straz); ciemnyEkran(false); D.hidden = true; document.body.style.overflow = ''; pamiec.set('wroc', ''); sprzatnijProby(S.sesja); idz('sesja'); }
+function zamknijAparat() { A.skan?.stop('anuluj'); ap.classList.remove('skan'); A.rob = false; clearTimeout(A.petla); cancelAnimationFrame(A.raf); A.zapytanie?.abort(); K.wylacz(); A.blok?.release?.().catch(() => {}); clearInterval(A.odliczanie); A.odliczanie = 0; A.glos = false; ASY.zamilknij(); ASY.wylacz(); ap.hidden = true; $('#stop-klatka').hidden = true; clearInterval(straz); ciemnyEkran(false); D.hidden = true; document.body.style.overflow = ''; pamiec.set('wroc', ''); sprzatnijProby(S.sesja); idz('sesja'); }
 // iPhone rozmywa górny pasek kolorem strony, więc przy aparacie strona też jest czarna
 const ciemnyEkran = (tak) => { document.documentElement.classList.toggle('ciemny', tak); if (!tak) document.documentElement.classList.remove('bok', 'odwr'); $('meta[name=theme-color]').content = tak ? '#000000' : '#F5F3F1'; };
 const nowyKadr = () => { A.stan = null; A.wyk = []; A.wys = null; A.pomiary = []; A.dobrze = 0; A.oko = A.naj = null; A.okoOd = 0; A.rz = null; A.rzOd = 0; A.rzBylo = new Map(); };
@@ -361,7 +364,7 @@ async function ustawObiektyw(v = ujecie(A.ujecie).ob) {
 const pl480 = document.createElement('canvas'), plDet = document.createElement('canvas'); let detT = 0;
 async function petla() {
   if (ap.hidden) return; const start = performance.now(), v = $('#video');
-  if (v.videoWidth && !A.rob && A.obraz && !A.zle && $('#karta').hidden) {
+  if (v.videoWidth && !A.rob && A.obraz && !A.zle && $('#karta').hidden && K.zycie() === 'ok') {
     $('.wizjer').classList.toggle('poz', v.videoWidth > v.videoHeight);
     try {
       const c = K.klatka(480, pl480), i = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, c.width, c.height), m = await zywo.zrob('zmierz', i, { piony: !K.czujnikZywy() });
@@ -428,9 +431,9 @@ function napisWysokosci() {
 }
 // ---------- asystent głosowy ----------
 async function wlaczAsystenta(teraz = false) { // z asystentem zdjęcie robi się na polecenie, żeby nie wyszło w trakcie poprawiania poduszek
-  A.auto = false; $('#ap-auto').setAttribute('aria-pressed', 'false'); if (teraz) mow('Włączam asystenta.');
+  A.auto = false; $('#ap-auto').setAttribute('aria-pressed', 'false'); if (teraz) dymek('Włączam asystenta', 2500);
   const ok = await ASY.sluchaj(); if (ap.hidden || !A.glos) return;
-  if (ok) { if (teraz || !pamiec.get('asystent')) { pamiec.set('asystent', '1'); mow('Słucham. Powiedz „zrób zdjęcie”, „następne”, „szerzej” albo „oceń kadr”. Gdy zapomnisz, powiedz „pomoc”.'); } }
+  if (ok) { if (teraz || !pamiec.get('asystent')) { pamiec.set('asystent', '1'); mow('Słucham. Mów swoimi słowami, na przykład „zrób zdjęcie”.'); } }
   else if (ASY.asystent.stan === 'bez mikrofonu') { dymek('Nie mam zgody na mikrofon, więc tylko mówię. Zezwól na mikrofon i włącz asystenta jeszcze raz.', 7000); }
   else if (ASY.asystent.stan === 'bez modelu') { mow('Mówię, ale nie słyszę poleceń.'); dymek('Nie wczytał się model mowy. Połącz się raz z internetem i włącz asystenta ponownie.', 7000); }
 }
@@ -440,7 +443,7 @@ function stanAsystenta() {
 }
 const doMowy = (t) => t.replace(/^[←→↑↓⇧⇩↻↺] /, '');
 function mowPodpowiedz(p) { // mówi, gdy rada utrzyma się chwilę; powtarza po kilku sekundach, a nie przy każdym drgnięciu
-  const t = performance.now(), nowa = p.t !== A.mowiona; if (A.cicho || A.odliczanie || t - (A.podOd || 0) < 700 || ASY.cisza() < (nowa ? 900 : 9000)) return;
+  const t = performance.now(), nowa = p.t !== A.mowiona; if (A.cicho || A.odliczanie || p.co === 'sprawdzam' || t - (A.podOd || 0) < 700 || ASY.cisza() < (nowa ? 1500 : 25000)) return;
   if (!nowa && p.ok) return; A.mowiona = p.t; mow(p.ok ? (A.auto ? 'Dobrze, nie ruszaj telefonu.' : 'Kadr jest dobry. Powiedz „zrób zdjęcie”.') : doMowy(p.t));
 }
 function poWyniku(z) { // po obróbce odzywa się tylko wtedy, gdy zdjęcie warto powtórzyć
@@ -663,7 +666,7 @@ const AKCJE = {
   'zaznacz-grupe': (b) => { const l = [...document.querySelector(`.kafle[data-grupa="${b.dataset.k}"]`).children], tak = !l.every((x) => wybrane.has(x.dataset.id)); for (const x of l) zaznacz(x, tak); D.hidden = true; dolPrzypisz(); },
   odznacz: () => { for (const x of document.querySelectorAll('.kafel')) zaznacz(x, false); dolPrzypisz(); },
   dodatkowe: async (b) => { const s = S.sesja; s.dodatkowe = { ...s.dodatkowe, [b.dataset.k]: (s.dodatkowe?.[b.dataset.k] || 0) + 1 }; await DB.zapisz('sesje', s.id, s).catch(() => {}); rysuj(false); },
-  asystent: () => { A.glos = !A.glos; pamiec.set('glos', A.glos ? '1' : '0'); $('#ap-glos').setAttribute('aria-pressed', A.glos); if (A.glos) { K.kamera.odmowa = false; ASY.odblokuj(); wlaczAsystenta(true); } else { ASY.zamilknij(); ASY.wylacz(); A.auto = pamiec.get('auto') !== '0'; $('#ap-auto').setAttribute('aria-pressed', A.auto); dymek('Asystent wyłączony', 1800); } if (!$('#karta').hidden && $('#karta .kar-x')) karta(true, true); },
+  asystent: () => { A.glos = !A.glos; $('#ap-glos').setAttribute('aria-pressed', A.glos); if (A.glos) { K.kamera.odmowa = false; ASY.odblokuj(); wlaczAsystenta(true); } else { ASY.zamilknij(); ASY.wylacz(); A.auto = pamiec.get('auto') !== '0'; $('#ap-auto').setAttribute('aria-pressed', A.auto); dymek('Asystent wyłączony', 1800); } if (!$('#karta').hidden && $('#karta .kar-x')) karta(true, true); },
   polecenia: () => oknoPolecen(), pomin: () => nastepnePominiete(), koniec: zamknijAparat,
   start: () => { S.sesja = null; idz('start'); }, sesja: (b) => { S.sesja = S.sesje.find((s) => s.id === b.dataset.id) || S.sesja; S.zdjecie = null; idz('sesja'); },
   nowa: () => { S.nowa = { nazwa: '', rodzaj: 'mieszkanie', pokoje: { ...RODZAJE.mieszkanie.start } }; idz('nowa'); }, zmien: () => { S.nowa = structuredClone(S.sesja); idz('nowa'); },
