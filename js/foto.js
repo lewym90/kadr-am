@@ -29,10 +29,11 @@ async function jedno(wzor, ostrWzoru) {
 }
 // → { blob, mini (płótno), prawdziwe }
 export async function foto() {
+  await K.ustalony();
   if (wpadki < 2 && 'ImageCapture' in window && ImageCapture.prototype.takePhoto) {
     const f = K.klatka(1600), wzor = maly(f), o = ostrosc(f); f.width = f.height = 0;
     try {
-      let z = await jedno(wzor, o); if (!z.ostre) { const d = await jedno(wzor, o); if (d.o > z.o) z = d; } // poruszone: jeszcze raz
+      let z = await jedno(wzor, o); { const d = await jedno(wzor, o).catch(() => null); if (d && d.o > z.o) z = d; } // dwa zdjęcia po ok. 0,4 s, zostaje ostrzejsze; ważne z ręki i wieczorem
       wpadki = 0; if (z.ostre) return { blob: z.blob, mini: z.mini, prawdziwe: true };
     } catch (e) { wpadki++; console.warn('zdjęcie z filmu:', e.message); }
   }

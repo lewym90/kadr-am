@@ -1,6 +1,6 @@
 // Kadr AM — ekrany i przebieg sesji.
 import * as DB from './dane.js';
-import { POKOJE, RODZAJE, listaUjec, ujecie, swiatloNaScianie } from './ujecia.js';
+import { POKOJE, RODZAJE, listaUjec, ujecie, swiatloNaScianie, ciemnoNaDworze, naDworze } from './ujecia.js';
 import { ocen, ostroscPelna, pochylenie, rozne, trener } from './analiza.js';
 import { Watek, obraz, jpeg, rozkoduj, zPlotna, zmniejszBlob } from './obrobka.js';
 import * as K from './kamera.js';
@@ -265,12 +265,12 @@ function karta(pok = true, poCichu = false) {
   const pyta = !zPlanu && !q.dodatkowe && P.wnetrze && !OKO.zepsute(), wPokoju = listaUjec(S.sesja).filter((y) => y.kp === x.kp), lista = S.sesja.plany?.[x.kp]?.lista?.length ? S.sesja.plany[x.kp].lista : P.lista;
   const slonce = P.slonce ? `<details><summary>Kiedy słońce oświetli tę ścianę?</summary><p class="szary" style="margin:8px 0">W którą stronę patrzy?</p><div class="chipy" style="color:#1F1D1A">${[['Północ', 0], ['Wschód', 90], ['Południe', 180], ['Zachód', 270]].map(([n, a]) => `<button class="chip" data-a="slonce" data-k="${a}">${n}</button>`).join('')}</div><p id="slonce" style="margin-top:8px"></p></details>` : '';
   const pomin = '<button class="lacze jasne" data-a="pomin">Pomiń</button>';
-  k.innerHTML = `<div class="kar ${widac ? '' : 'bez'}">${widac ? `<figure><img alt="Miejsce, w które masz celować" src="${widac}"><figcaption>Celuj w tę stronę</figcaption></figure>` : ''}<div class="tresc">${wPokoju.length > 1 || q.pkt ? `<p class="szary">${wPokoju.length > 1 ? `Zdjęcie ${x.nr + 1} z ${wPokoju.length} w tym miejscu` : ''}${wPokoju.length > 1 && q.pkt ? ', ' : ''}${q.pkt ? `${wPokoju.length > 1 ? 'kadr' : 'Kadr'} ${q.pkt} na 100` : ''}</p>` : ''}<h2>${esc(x.pokoj)}</h2>${pyta
+  k.innerHTML = `<div class="kar ${widac ? '' : 'bez'}">${widac ? `<figure><img alt="Miejsce, w które masz celować" src="${widac}"><figcaption>Celuj w tę stronę</figcaption></figure>` : ''}<div class="tresc">${wPokoju.length > 1 || q.pkt ? `<p class="szary">${wPokoju.length > 1 ? `Zdjęcie ${x.nr + 1} z ${wPokoju.length} w tym miejscu` : ''}${wPokoju.length > 1 && q.pkt ? ', ' : ''}${q.pkt ? `${wPokoju.length > 1 ? 'kadr' : 'Kadr'} ${q.pkt} na 100` : ''}</p>` : ''}<h2>${esc(x.pokoj)}</h2>${ciemnoNaDworze() && naDworze(x.typ) ? '<p class="szary">Na dworze jest ciemno. To zdjęcie lepiej zrobić za dnia.</p>' : ''}${pyta
     ? `<p>Każde wnętrze jest inne, więc najpierw pokaż mi to miejsce.</p>${kroki(['Stań w rogu albo w wejściu i obróć telefon na bok.', 'Dotknij przycisku i <b>powoli obracaj się z telefonem</b>, aż pokażesz całość.', 'Wybiorę najlepszy kadr i strzałką zaprowadzę Cię do niego.'])}<button class="glowny" data-a="obchod">Pokaż to miejsce</button><div class="dwa"><button class="lacze jasne" data-a="kadruj">Sam wybiorę ujęcie</button>${pomin}</div>`
     : `${kroki([gruby(q.stan, 'Stań'), q.cel && gruby(q.cel, 'Celuj'), `<b>Telefon:</b> obróć na bok, trzymaj ok. ${q.wys} cm nad podłogą${q.linia ? `, ${esc(q.linia)}` : ''}.`, lista.length && `<b>Przed zdjęciem:</b> ${esc(lista.join(', '))}.`])}${slonce}<button class="glowny" data-a="kadruj">Stoję, włącz aparat</button><div class="dwa">${x.typ !== 'widok' && !OKO.zepsute() ? `<button class="lacze jasne" data-a="obchod">${zPlanu ? 'Sprawdź z innego miejsca' : 'Pokaż mi to miejsce'}</button>` : ''}${pomin}</div>`}</div></div>`;
   k.insertAdjacentHTML('afterbegin', `<button class="szklo okr kar-x" data-a="koniec" aria-label="Zakończ fotografowanie">${ik('x')}</button>`);
   k.querySelector('.tresc').insertAdjacentHTML('beforeend', `<button class="lacze jasne asy" data-a="${A.glos ? 'polecenia' : 'asystent'}">${ik('mik')}${A.glos ? 'Co mogę powiedzieć?' : 'Steruj głosem'}</button>`); stanAsystenta();
-  if (A.glos && !poCichu) mow(pyta ? `${x.pokoj}. Powiedz „zaczynaj” i powoli obracaj telefon, a znajdę najlepszy kadr. Jeśli wolisz sam, powiedz „włącz podgląd”.` : zPlanu ? `${x.pokoj}, ${(q.nazwa || 'ujęcie').toLowerCase()}. Wróć tam, skąd pokazywałeś to miejsce. Potem powiedz „zaczynaj”.` : `${x.pokoj}. ${q.stan} Potem powiedz „zaczynaj”.`);
+  if (A.glos && !poCichu) mow(ciemnoNaDworze() && naDworze(x.typ) ? `${x.pokoj}. Na dworze jest ciemno, więc to zdjęcie zrób za dnia. Powiedz „dalej”, żeby je pominąć.` : pyta ? `${x.pokoj}. Powiedz „zaczynaj” i powoli obracaj telefon, a znajdę najlepszy kadr. Jeśli wolisz sam, powiedz „włącz podgląd”.` : zPlanu ? `${x.pokoj}, ${(q.nazwa || 'ujęcie').toLowerCase()}. Wróć tam, skąd pokazywałeś to miejsce. Potem powiedz „zaczynaj”.` : `${x.pokoj}. ${q.stan} Potem powiedz „zaczynaj”.`);
 }
 
 // ---------- obchód: model ogląda całe pomieszczenie i wybiera najlepszy kierunek ----------
@@ -440,7 +440,7 @@ async function wykonaj({ co: p, arg }) {
   if (p === 'mow') { A.cicho = false; mow('Dobrze, mówię.'); return; }
   const pyt = performance.now() - (A.pytanieT || -1e6) < 15000 ? A.pytanie : null; A.pytanie = null;
   if (p === 'tak') { if (pyt) await pyt(); return; } if (p === 'stop' && pyt) { mow('Dobrze, zostawiam.'); return; }
-  if (p === 'koniec') { const b = brakiSlowami(braki(S.sesja, zSesji(S.sesja))); zamknijAparat(); mow(b ? `Zamykam aparat, ale jeszcze nie wychodź. ${b}` : 'Kończę. Masz komplet zdjęć.'); return; }
+  if (p === 'koniec') { const br = braki(S.sesja, zSesji(S.sesja)), b = brakiSlowami(br); zamknijAparat(); mow(b ? `Zamykam aparat${br.every((x) => x.rodzaj === 'noc') ? '' : ', ale jeszcze nie wychodź'}. ${b}` : 'Kończę. Masz komplet zdjęć.'); return; }
   if (p === 'stop') { if (A.odliczanie) { clearInterval(A.odliczanie); A.odliczanie = 0; mow('Czekam.'); } else if (skan) skan.stop('anuluj'); else ASY.zamilknij(); return; }
   if (p === 'powiedz') { mow(ASY.ostatnie.t || 'Nic jeszcze nie mówiłem.'); return; }
   if (p === 'pomoc') { mow('Mów swoimi słowami. Umiem zrobić zdjęcie od razu albo za kilka sekund, powtórzyć je lub usunąć, przejść do innego pomieszczenia, zmienić obiektyw, ocenić kadr, powiedzieć, co z niego zabrać i czego jeszcze brakuje.'); return; }

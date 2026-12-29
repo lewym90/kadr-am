@@ -24,13 +24,14 @@ const NACZYNIA = zbior(11, 16, 27, 89, 94, 85), BUTELKI = zbior(9, 65), SPRZETY 
 const pole = (q) => q.w * q.h, wSrodku = (q, r, l = 0) => { const x = q.x + q.w / 2, y = q.y + q.h / 2; return x > r.x - l && x < r.x + r.w + l && y > r.y - l && y < r.y + r.h + l; };
 const pokrycie = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)) / (pole(a) || 1);
 // wykryte przedmioty + rodzaj miejsca → [{ co, nazwa, rada, zabierz, waga, x, y, w, h }]
-export function zasady(l, typ, { klapa = null, lozko = null } = {}) {
-  const w = [], jest = (k, p = 0.45) => l.filter((q) => (k instanceof Set ? k.has(q.k) : q.k === k) && q.p > p), obrazy = [...jest(K.obraz), ...jest(K.tv)], kuch = ['kuchnia', 'aneks'].includes(typ), lazn = ['lazienka', 'wc'].includes(typ), zew = ['elewacja', 'ogrod', 'dzialka', 'balkon', 'widok', 'garaz'].includes(typ);
+export function zasady(l, typ, { klapa = null, lozko = null, ekrany = [] } = {}) {
+  const w = [], jest = (k, p = 0.45) => l.filter((q) => (k instanceof Set ? k.has(q.k) : q.k === k) && q.p > p), obrazy = [...jest(K.obraz), ...jest(K.tv), ...ekrany], kuch = ['kuchnia', 'aneks'].includes(typ), lazn = ['lazienka', 'wc'].includes(typ), zew = ['elewacja', 'ogrod', 'dzialka', 'balkon', 'widok', 'garaz'].includes(typ);
   const daj = (q, x) => w.push({ p: q.p, x: q.x, y: q.y, w: q.w, h: q.h, ...x });
   for (const q of jest(K.osoba, 0.6)) {
-    if (obrazy.some((o) => pokrycie(q, o) > 0.7) || q.h < (zew ? 0.12 : 0.1)) continue; // portret na ścianie i przechodzień w oddali to nie człowiek w kadrze
+    if ([...obrazy, ...jest(K.tv, 0.3)].some((o) => pokrycie(q, o) > 0.6) || q.h < (zew ? 0.12 : 0.1)) continue; // portret na ścianie i przechodzień w oddali to nie człowiek w kadrze
     const lu = jest(K.lustro).find((o) => pokrycie(q, o) > 0.6); daj(q, lu ? { co: 'lustro', nazwa: 'odbicie', rada: 'Widać Cię w lustrze. Przesuń się o krok w bok', waga: 11 } : { co: 'osoba', nazwa: 'człowiek', rada: 'Ktoś jest w kadrze', waga: 12 });
   }
+  if (!zew) for (const q of ekrany) daj(q, { co: 'telewizor', nazwa: 'telewizor', rada: 'Wyłącz telewizor', waga: 8 });
   if (klapa) daj(klapa, { co: 'klapa', nazwa: 'klapa', rada: 'Opuść klapę sedesu', waga: 11 });
   if (lozko) daj(lozko, { co: 'lozko', nazwa: 'łóżko', rada: 'Wygładź pościel i zabierz rzeczy z łóżka', waga: 9 });
   for (const [k, nazwa, zabierz, p, waga, wolno = ''] of [...RZECZY, ...(zew ? POZA : [])]) {
@@ -73,6 +74,13 @@ async function szukaj(c, x = 0, y = 0, b = 1, h = 1) {
 }
 const iou = (a, b) => { const c = pokrycie(a, b) * pole(a); return c / (pole(a) + pole(b) - c); };
 const KLAPA = 0.4, ROZSCIELONE = 0.9; // progi z testu: ponad 95% wskazań trafnych
+// świecący ekran jest naraz jasny i kolorowy; zgaszony odbija pokój i jest ciemny albo szary
+const pr = document.createElement('canvas'); pr.width = 64; pr.height = 48;
+function swieci(c, q) {
+  const g = pr.getContext('2d', { willReadFrequently: true }); g.drawImage(c, (q.x + q.w * 0.15) * c.width, (q.y + q.h * 0.15) * c.height, q.w * 0.7 * c.width, q.h * 0.7 * c.height, 0, 0, 64, 48);
+  const d = g.getImageData(0, 0, 64, 48).data, y = []; let s = 0; for (let i = 0; i < d.length; i += 4) { y.push(d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114); s += Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]); }
+  y.sort((a, b) => a - b); return y[2304] > 100 && s / 3072 > 24;
+}
 const wycinek = (c, q, m) => { const x = Math.max(0, q.x - q.w * m), y = Math.max(0, q.y - q.h * m); return OKO.wytnij(c, x, y, Math.min(1, q.x + q.w * (1 + m)) - x, Math.min(1, q.y + q.h * (1 + m)) - y); };
 // dokladnie: drugi raz ogląda lewą i prawą część z bliska, więc widzi też małe rzeczy
 export async function obejrzyj(c, typ = '', dokladnie = false) {
@@ -81,6 +89,10 @@ export async function obejrzyj(c, typ = '', dokladnie = false) {
     if ((x && q.x < x + 0.01) || (!x && q.x + q.w > 0.59) || q.y < 0.21) continue; const s = l.find((r) => iou(r, q) > 0.45 || (r.k === q.k && pokrycie(q, r) > 0.7)); if (!s) l.push(q); else if (q.p > s.p + 0.1) Object.assign(s, { k: q.k, p: q.p });
   }
   const stanem = {}, sedes = l.filter((q) => q.k === K.sedes && q.p > 0.6 && pole(q) > 0.008).sort((a, b) => pole(b) - pole(a))[0], loz = l.filter((q) => q.k === K.lozko && q.p > 0.6 && pole(q) > 0.05).sort((a, b) => pole(b) - pole(a))[0];
+  // człowiek w pokoju sięga poniżej linii wzroku; „człowiek” w całości powyżej niej, poza lustrem, to ekran albo plakat
+  const lustra = l.filter((q) => q.k === K.lustro && q.p > 0.35), wysoko = ['elewacja', 'ogrod', 'dzialka', 'balkon', 'widok'].includes(typ) ? [] : l.filter((q) => q.k === K.osoba && q.y + q.h < 0.56 && !lustra.some((o) => pokrycie(q, o) > 0.5));
+  l = l.filter((q) => !wysoko.includes(q)); const tv = l.filter((q) => q.k === K.tv && q.p > 0.5 && pole(q) > 0.006 && swieci(c, q));
+  stanem.ekrany = [...tv, ...wysoko.filter((q) => q.p > 0.5 && pole(q) > 0.01 && swieci(c, q) && !tv.some((t) => pokrycie(q, t) > 0.5))];
   if (sedes && (await OKO.zapytaj('wc', [wycinek(c, sedes, 0.15)]))[0] > KLAPA) stanem.klapa = sedes;
   if (loz && (await OKO.zapytaj('loz', [wycinek(c, loz, 0.05)]))[0] > ROZSCIELONE) stanem.lozko = loz;
   return { l, stanem, w: zasady(l, typ, stanem), dodaj: dodatki(l, typ) };

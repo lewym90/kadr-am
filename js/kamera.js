@@ -54,8 +54,10 @@ export async function obiektyw(v) {
     kamera.tor.stop(); const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { ...MAKS, deviceId: { exact: id } } });
     kamera.strumien = s; kamera.tor = s.getVideoTracks()[0]; kamera.video.srcObject = s; await kamera.video.play().catch(() => {});
   }
-  kamera.ob = v;
+  kamera.ob = v; kamera.obT = performance.now();
 }
+// po zmianie obiektywu iPhone przez ok. pół sekundy oddaje jeszcze stary kadr (zmierzone 29.12.2026)
+export const ustalony = async () => { const t = 1100 - (performance.now() - (kamera.obT ?? -1e6)); if (t > 0) await new Promise((r) => setTimeout(r, t)); };
 export function wylacz() { kamera.tor?.stop(); kamera.strumien = kamera.tor = null; if (kamera.video) kamera.video.srcObject = null; }
 
 // blokada obrotu ekranu: obraz przychodzi pionowo, choć telefon leży poziomo — wtedy obracamy sami

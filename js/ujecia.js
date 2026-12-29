@@ -59,6 +59,9 @@ export function slonce(data, szer = 50.06, dl = 19.94) {
   const az = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(f) - Math.tan(dek) * Math.cos(f));
   return { wys: wys / RAD, az: ((az / RAD + 180) % 360 + 360) % 360 };
 }
+// na zewnątrz za ciemno na zdjęcia do ogłoszenia
+export const ciemnoNaDworze = (t = new Date()) => slonce(t).wys < -1;
+export const naDworze = (typ) => ['elewacja', 'ogrod', 'dzialka', 'balkon', 'widok'].includes(typ);
 // kiedy słońce oświetla ścianę zwróconą na dany azymut → [początek, koniec] albo null
 export function swiatloNaScianie(azymut, dzien = new Date()) {
   let od = null, po = null;

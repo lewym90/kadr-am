@@ -3,6 +3,7 @@ import * as K from './kamera.js';
 import * as OKO from './oko.js';
 import { ostroscPelna } from './analiza.js';
 import { obraz, zPlotna } from './obrobka.js';
+import { ciemnoNaDworze } from './ujecia.js';
 import { dopasuj, maly, plotno, wycinek, wym } from './uklad.js';
 
 const okno = document.querySelector('#okno'), $ = (s) => okno.querySelector(s), czas = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -29,7 +30,7 @@ function pomierz(c) { // na wspólnej skali 1600 px: ile kadru jest wypalone, sz
 const ekran = (tresc, guzik = '', podglad = false) => { okno.innerHTML = `${podglad ? '<div class="t-obraz"><video id="tv" playsinline muted autoplay></video><i></i></div>' : ''}<div class="t-tresc">${tresc}<div class="stos">${guzik}<button class="lacze" data-a="zamknij">Przerwij</button></div></div>`; okno.classList.add('t-pelny'); okno.classList.toggle('t-bez', !podglad); if (!okno.open) okno.showModal(); okno.scrollTop = 0; };
 export async function test(pamiec) {
   if (okno.open) okno.close(); const moj = ++nr; T = { wersje: [], fakty: [], moj };
-  ekran('<h2>Ustaw okno w złotej ramce</h2><p>Stań w pokoju, telefon trzymaj bokiem i oprzyj go o coś. Potem dotknij START.</p>', '<button class="glowny" id="t-start" disabled>Włączam aparat…</button>', true);
+  ekran('<h2>Ustaw okno w złotej ramce</h2><p>Stań w pokoju, telefon trzymaj bokiem i oprzyj go o coś. Potem dotknij START.</p>' + (ciemnoNaDworze() ? '<p class="szary">Na dworze jest ciemno. Test okna ma sens tylko za dnia, najlepiej w słońcu.</p>' : ''), '<button class="glowny" id="t-start" disabled>Włączam aparat…</button>', true);
   try { pamiec.set('wroc', 'test'); await K.czujniki(); await K.zgody(); await K.wlacz($('#tv')); pamiec.set('wroc', ''); } catch { pamiec.set('wroc', ''); if (moj === nr) ekran('<h2>Aparat jest zablokowany</h2><p>Dotknij przycisku. Gdy telefon zapyta o aparat, wybierz „Pozwól”.</p>', '<button class="glowny" data-a="test">Spróbuj jeszcze raz</button>'); return; }
   if (moj !== nr) { K.wylacz(); return; }
   const b = $('#t-start'); b.disabled = false; b.textContent = 'START';
@@ -71,7 +72,10 @@ async function sztuczka() {
   for (const v of [2, 4]) {
     const przed = jasnosc(); await zoom(v); await czas(1400); const blisko = jasnosc();
     if (v === 4) w.push({ t: 'Okno: zbliżenie 4×', ...await strzal('Okno zbliżone 4×') });
-    await zoom(1); const b = await strzal(`Okno po powrocie z ${v}×`); if (v === 4) w.push({ t: 'Okno: po powrocie z 4×', ...b });
+    // po powrocie aparat najpierw oddaje stary, zbliżony kadr, więc robimy serię i szukamy pierwszego zdjęcia z pełnym widokiem
+    await zoom(1); const t1 = performance.now(), seria = []; let b = null;
+    for (let i = 0; i < (v === 4 ? 4 : 2); i++) { const od = Math.round(performance.now() - t1); b = await strzal(`Okno po powrocie z ${v}×, zdjęcie ${i + 1} po ${od} ms`); seria.push({ t: `Po powrocie z ${v}×, po ${od} ms`, ...b }); }
+    w.push(...seria);
     await czas(1500); await zoom(v); await czas(1400); await zoom(1); const t0 = performance.now(), p = []; while (performance.now() - t0 < 1500) { p.push(`${Math.round(performance.now() - t0)}:${jasnosc()}`); await czas(120); }
     T.fakty.push(`Zbliżenie ${v}×: jasność przed ${przed}, w zbliżeniu ${blisko}, zdjęcie trwało ${b.ms} ms, powrót ${p.join(' ')}`);
   }
@@ -82,7 +86,7 @@ async function zdjecia(moj) {
   if (!('ImageCapture' in window) || !ImageCapture.prototype.takePhoto) throw new Error('ta przeglądarka nie robi prawdziwych zdjęć');
   const zmien = async (o) => { await K.obiektyw(o); if (K.kamera.ob !== o) throw new Error(`Obiektyw ${o} się nie włączył`); await czas(1500); };
   try { const c = K.kamera.tor.getCapabilities?.() || {}; T.fakty.push(`Ustawienia aparatu: ${Object.entries(c).filter(([k]) => !/deviceId|groupId/.test(k)).map(([k, v]) => `${k} ${v?.max !== undefined ? `${v.min}–${v.max}` : Array.isArray(v) ? v.join('/') : v}`).join('; ')}`); } catch { /* starsze Safari */ }
-  await zmien(1); if (!zyje()) return; T.wersje.push({ n: 'Zwykły obiektyw', ...await strzal('Zwykły 1×') }); if (!zyje()) return;
+  await zmien(1); if (!zyje()) return; T.wzor = maly(K.klatka(1600)); T.wersje.push({ n: 'Zwykły obiektyw', ...await strzal('Zwykły 1×') }); if (!zyje()) return;
   if (K.kamera.zoomy.includes(0.5)) {
     await zmien(0.5); if (!zyje()) return; const w = await strzal('Szeroki 0,5×'); if (!zyje()) return; T.szer = w;
     // środek szerokiego zdjęcia pokazuje to samo co zwykły obiektyw, więc jakość można porównać uczciwie
@@ -101,7 +105,7 @@ async function porownaj(moj) {
   let a = null, gdzie = null;
   for (const w of T.wersje) {
     const i = await obraz(w.b); if (moj !== nr) return; let d = { s: 1, dx: 0, dy: 0, r: 1 }, rot = 0;
-    if (!a) { a = maly(i); gdzie = miejsca(a); }
+    if (!a) { rot = T.rot = ((i.width > i.height) !== (T.wzor.W > T.wzor.H) ? [1, 3] : [0, 2]).map((r) => [r, dopasuj(T.wzor, maly(i, r)).r]).sort((x, y) => y[1] - x[1])[0][0]; a = maly(i, rot); gdzie = miejsca(a); }
     else { const bok = (i.width > i.height) !== (a.W > a.H), pr = (bok ? [1, 3] : [0, 2]).map((r) => [r, dopasuj(a, maly(i, r))]).sort((x, y) => y[1].r - x[1].r)[0]; if (pr[1].r > 0.45) [rot, d] = pr; else { w.inny = true; rot = bok ? 1 : 0; } }
     const [W, H] = wym(i, rot); w.pasuje = d.r;
     w.p = gdzie.map(([x, y]) => { const s = PW * d.s * W; return wycinek(i, rot, W / 2 + (x * d.s + d.dx) * W - s / 2, H / 2 + (y * d.s + d.dy) * W - s * 0.375, s, 720, 540); });
@@ -109,10 +113,10 @@ async function porownaj(moj) {
     const sz = d.s * W; w.m = pomierz(wycinek(i, rot, W / 2 + d.dx * W - sz / 2, H / 2 + d.dy * W - sz * a.H / a.W / 2, sz, 1600, Math.round(1600 * a.H / a.W)));
     w.cale = wycinek(i, rot, 0, 0, W, 720, Math.round(720 * H / W)); i.close?.();
   }
-  for (const w of [T.szer, ...(T.okno || [])]) { if (!w) continue; const i = await obraz(w.b); w.cale = wycinek(i, 0, 0, 0, i.width, 720, Math.round(720 * i.height / i.width)); w.m = pomierz(wycinek(i, 0, 0, 0, i.width, 1600, Math.round(1600 * i.height / i.width))); i.close?.(); }
+  for (const w of [T.szer, ...(T.okno || [])]) { if (!w) continue; const i = await obraz(w.b); const r = T.rot || 0, [W, H] = wym(i, r); w.cale = wycinek(i, r, 0, 0, W, 720, Math.round(720 * H / W)); w.m = pomierz(wycinek(i, r, 0, 0, W, 1600, Math.round(1600 * H / W))); if (a) { const d = dopasuj(a, maly(i, r)); w.skala = d.r > 0.45 && d.s > 0.8 && d.s < 1.25 ? 'pełny widok' : 'inny kadr'; } i.close?.(); }
 }
 function arkusz() { // jeden obraz do wysłania na czat
-  const S = 700, w = 3 * S + 40, wiersz = 600, wersje = T.wersje.filter((v) => v.p && v.cale), dodatki = [(T.okno || []).filter((o) => o.cale).map((o) => [o.t, o])].filter((d) => d.length), rz = wersje.length + dodatki.length;
+  const S = 700, w = 3 * S + 40, wiersz = 600, wersje = T.wersje.filter((v) => v.p && v.cale), okna = (T.okno || []).filter((o) => o.cale).map((o) => [`${o.t}, ${o.skala || ''}`, o]), dodatki = Array.from({ length: Math.ceil(okna.length / 3) }, (_, i) => okna.slice(i * 3, i * 3 + 3)), rz = wersje.length + dodatki.length;
   const [, pom] = plotno(1, 1); pom.font = '28px Archivo, sans-serif'; const linie = T.fakty.filter(Boolean).flatMap((t) => { const l = ['']; for (const q of t.split(' ')) { if (pom.measureText(`${l.at(-1)} ${q}`).width > w - 40) l.push(''); l[l.length - 1] += (l.at(-1) ? ' ' : '') + q; } return l; });
   const [c, g] = plotno(w, rz * wiersz + 40 + linie.length * 38); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#1F1D1A';
   const rys = (k, j, y) => { const s = Math.min(S / k.width, 525 / k.height); g.drawImage(k, 10 + j * (S + 10), y + 56, k.width * s, k.height * s); }, miary = (v) => `wypalone ${l1(v.m.wypalone)}%, szum ${l1(v.m.szum)}, szczegóły ${l1(v.m.szczegoly)}`;
