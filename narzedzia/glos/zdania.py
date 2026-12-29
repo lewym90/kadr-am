@@ -40,12 +40,13 @@ R=[ # (ile razy ważne, zdania)
  (8,x(['usuń','skasuj','wyrzuć','wywal'],['ostatnie zdjęcie','to zdjęcie','zdjęcie','ostatnie','je','to','to ostatnie','poprzednie zdjęcie','ostatnią fotkę','ostatnie ujęcie'])+s('tak/tak usuń/tak skasuj/potwierdzam/dokładnie/jasne/pewnie')),
  (8,s('które to pomieszczenie/jakie to pomieszczenie/jaki to pokój/który to pokój/który pokój/jaki pokój robimy/co teraz/co teraz robimy/co mam teraz robić/co mam robić/co robić/co mam zrobić/co dalej/co robimy/co robimy dalej/gdzie jesteśmy/gdzie jestem/jaki następny krok/co teraz mam zrobić/jakie teraz pomieszczenie/jakie jest następne pomieszczenie/co następne')),
 ]
+HASLO='hej kadr'
 def zdania(ile=14,ziarno=1):
     r=random.Random(ziarno);W=[]
     for waga,L in R:
         L=sorted(set(L))
-        for _ in range(waga*ile*10):W.append(' '.join(' '.join([r.choice(WST) if r.random()<.35 else '',r.choice(L),r.choice(KON) if r.random()<.25 else '']).split()))
-    return W
+        for _ in range(waga*ile*10):W.append(' '.join(' '.join([(HASLO if r.random()<.4 else r.choice(WST)) if r.random()<.55 else '',r.choice(L),r.choice(KON) if r.random()<.25 else '']).split()))
+    return W+[HASLO]*(ile*400)
 ZAM={'odlicz':'od liczy','odliczaj':'od liczy','samowyzwalacz':'samo wyzwalacz','cyknij':'c dni','cykaj':'cyk aj','pstryknij':'pstryk dni','pstrykaj':'pstryka','skasuj':'wskazuj','skanuj':'skan uj','zeskanuj':'ze skan uj','przeskanuj':'przez skan uj','podpowiadaj':'podpowiada','zamilknij':'za milk nij','sfotografuj':'fotografuj','startuj':'startuje','dosłyszałem':'do słyszałem','odliczaniem':'od liczeniem'}
 def trzony(): return sorted({q for _,L in R for q in L if q})
 if __name__=='__main__':print(len(trzony()),len(zdania()),random.sample(zdania(),20))
