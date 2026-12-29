@@ -1,0 +1,23 @@
+zdjecie | zrób zdjęcie;zdjęcie;rób zdjęcie;zrób fotkę;fotka;strzelaj;zrób teraz zdjęcie;poproszę zdjęcie
+za3 | zdjęcie za trzy sekundy;zrób zdjęcie za trzy sekundy
+za5 | zdjęcie za pięć sekund;zrób zdjęcie za pięć sekund
+za10 | zdjęcie za dziesięć sekund;zrób zdjęcie za dziesięć sekund
+dalej | następne;następne zdjęcie;następne pomieszczenie;następny pokój;dalej;idziemy dalej;pomiń
+powtorz | jeszcze raz;powtórz zdjęcie;popraw zdjęcie;zrób jeszcze raz
+kolejne | jeszcze jedno;zrób jeszcze jedno;jeszcze jedno zdjęcie;kolejne zdjęcie;zrób kolejne
+stop | stop;anuluj;poczekaj;czekaj
+szeroki | szeroki obiektyw;szerzej;zrób szerzej;szeroki kąt
+zwykly | zwykły obiektyw;normalny obiektyw;zwykły aparat
+ocen | oceń kadr;oceń;jak jest;co poprawić;co zmienić;jest dobrze;poradź mi;co widzisz
+obchod | szukaj ujęcia;znajdź ujęcie;sprawdź pokój;pokażę pokój;pokażę ci pokój;obejrzyj pokój
+wystarczy | wystarczy;pokazałem wszystko;to wszystko;już wszystko
+start | zaczynaj;zaczynamy;start;stoję;jestem gotowy
+podglad | włącz aparat;włącz podgląd
+cicho | cisza;cicho;nie mów;przestań mówić
+mow | mów;możesz mówić;mów do mnie
+powiedz | powtórz;co mówiłeś;nie słyszałem;powiedz jeszcze raz
+koniec | koniec;zakończ;zamknij aparat;wyłącz aparat;koniec zdjęć;kończymy
+pomoc | pomoc;co mogę powiedzieć;jakie są polecenia
+auto1 | włącz automat;rób sam;rób zdjęcia sam
+auto0 | wyłącz automat;nie rób sam;poczekaj na mnie
+zostalo | ile zostało;co zostało;co jeszcze zostało
