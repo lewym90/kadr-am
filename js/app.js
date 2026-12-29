@@ -2,13 +2,14 @@
 import * as DB from './dane.js';
 import { POKOJE, RODZAJE, listaUjec, ujecie, swiatloNaScianie } from './ujecia.js';
 import { ocen, ostroscPelna, pochylenie, rozne, trener } from './analiza.js';
-import { Watek, jpeg, rozkoduj, zPlotna, zmniejszBlob } from './obrobka.js';
+import { Watek, obraz, jpeg, rozkoduj, zPlotna, zmniejszBlob } from './obrobka.js';
 import * as K from './kamera.js';
 import * as W from './wykryj.js';
 import * as M from './mistrz.js';
 import * as OKO from './oko.js';
 import { horyzont, ocenWysokosc, zMebli } from './wysokosc.js';
 import { zip } from './zip.js';
+import { wybierzZdjecia } from './wybor.js';
 import { test } from './test.js';
 import { foto, odNowa } from './foto.js';
 
@@ -60,19 +61,20 @@ function rysujNowa() {
 function okladka(s) {
   const z = zSesji(s).filter((x) => x.stan === 'gotowe'); if (!z.length) return null;
   const wsk = z.find((x) => x.id === s.okladka); if (wsk) return wsk;
-  const G = { salon: 60, lokal: 60, dzialka: 60, elewacja: s.rodzaj === 'mieszkanie' ? 10 : 120 }, g = (x) => (x.mistrz ? x.mistrz.okladka * 2 : (x.klucz?.endsWith('-1') ? G[x.typ] || 0 : 0) + (x.ocena?.pkt || 0) * 0.5);
+  const G = { salon: 60, lokal: 60, dzialka: 60, elewacja: s.rodzaj === 'mieszkanie' ? 10 : 120 }, g = (x) => (x.mistrz ? x.mistrz.okladka * 2 : (G[x.typ] || 0) + (x.ocena?.pkt || 0) * 0.5);
   return z.reduce((a, b) => (g(b) > g(a) ? b : a));
 }
+const tylkoTu = (s) => zSesji(s).filter((x) => x.zrodlo !== 'aparat' && !x.oddane && x.t > (s.pobrane || 0)); // wgrane z Aparatu i tak są w Zdjęciach
 function rysujSesja() {
   const s = S.sesja, u = listaUjec(s), z = zSesji(s), klucze = new Set(u.map((x) => x.klucz)), gotowe = u.filter((x) => najlepsze(s, x.klucz)).length;
   const luzne = z.filter((x) => !klucze.has(x.klucz)), slabe = u.filter((x) => { const n = najlepsze(s, x.klucz); return n && n.stan === 'gotowe' && punkty(n) < 55; }).length, okl = okladka(s);
   const grupy = Map.groupBy ? Map.groupBy(u, (x) => x.pokoj) : u.reduce((m, x) => m.set(x.pokoj, [...(m.get(x.pokoj) || []), x]), new Map());
-  ekran.innerHTML = `${gora('start', '<button class="lacze" data-a="zmien">Zmień listę</button>')}<h1>${esc(s.nazwa)}</h1><div class="postep"><i style="transform:scaleX(${u.length ? gotowe / u.length : 0})"></i></div><p class="szary">Zrobione ${gotowe} z ${u.length} zdjęć${slabe ? `, do powtórki: ${slabe}` : ''}</p>${SAMA && z.some((x) => x.t > (s.pobrane || 0)) ? `<p class="uwaga">Jeszcze niepobrane do Zdjęć: ${z.filter((x) => x.t > (s.pobrane || 0)).length}. Po sesji dotknij „Pobierz zdjęcia”.</p>` : ''}
-  ${[...grupy].map(([p, l]) => `<section class="pok"><h2>${esc(p)}</h2>${l.map((x) => { const f = najlepsze(s, x.klucz), q = ujecie(x); return `<button class="uj" data-a="${f ? 'zdjecie' : 'rob'}" data-id="${f?.id || ''}" data-k="${x.klucz}">${miniatura(f) }<span><b>${esc(q.nazwa && !q.dodatkowe ? q.nazwa : `Zdjęcie ${x.nr + 1}`)}</b><small>${f ? (f === okl ? 'Zdjęcie główne' : esc(f.mistrz?.werdykt || f.ocena?.rady[0] || (f.stan === 'czeka' ? 'Obrabiam zdjęcie' : f.stan === 'blad' ? 'Nie udało się obrobić' : 'Bez uwag'))) : esc(q.nazwa || !POKOJE[x.typ].wnetrze ? q.stan : 'Pokażesz mi to miejsce, a wybiorę ujęcie')}</small></span>${f ? kolko(f) : ''}</button>`; }).join('')}${z.filter((f) => l.some((x) => x.klucz === f.klucz && najlepsze(s, x.klucz) !== f)).map((f) => `<button class="uj" data-a="zdjecie" data-id="${f.id}">${miniatura(f)}<span><b>Poprzednia próba</b><small>Nie trafi do pobranych zdjęć</small></span>${kolko(f)}</button>`).join('')}<div class="dwa"><button class="lacze" data-a="dodatkowe" data-k="${l[0].kp}">Zrób kolejne</button><button class="lacze" data-a="wgraj" data-k="${l[0].kp}">Wgraj z Aparatu</button></div></section>`).join('')}
+  ekran.innerHTML = `${gora('start', '<button class="lacze" data-a="zmien">Zmień listę</button>')}<h1>${esc(s.nazwa)}</h1><div class="postep"><i style="transform:scaleX(${u.length ? gotowe / u.length : 0})"></i></div><p class="szary">Zrobione ${gotowe} z ${u.length} zdjęć${slabe ? `, do powtórki: ${slabe}` : ''}</p>${SAMA && tylkoTu(s).length ? `<p class="uwaga">Tylko w tej aplikacji: ${tylkoTu(s).length} ${odm(tylkoTu(s).length, 'zdjęcie', 'zdjęcia', 'zdjęć')}. Po sesji dotknij „Zapisz lub wyślij” i zachowaj wszystkie w Zdjęciach.</p>` : ''}
+  ${[...grupy].map(([p, l]) => `<section class="pok"><h2>${esc(p)}</h2>${l.map((x) => { const f = najlepsze(s, x.klucz), q = ujecie(x); return `<button class="uj" data-a="${f ? 'zdjecie' : 'rob'}" data-id="${f?.id || ''}" data-k="${x.klucz}">${miniatura(f) }<span><b>${esc(q.nazwa && !q.dodatkowe ? q.nazwa : `Zdjęcie ${x.nr + 1}`)}</b><small>${f ? (f === okl ? 'Zdjęcie główne' : esc(f.mistrz?.werdykt || f.ocena?.rady[0] || (f.stan === 'czeka' ? 'Obrabiam zdjęcie' : f.stan === 'blad' ? 'Nie udało się obrobić' : 'Bez uwag'))) : esc(q.nazwa || !POKOJE[x.typ].wnetrze ? q.stan : 'Pokażesz mi to miejsce, a wybiorę ujęcie')}</small></span>${f ? kolko(f) : ''}</button>`; }).join('')}${z.filter((f) => l.some((x) => x.klucz === f.klucz && najlepsze(s, x.klucz) !== f)).map((f) => `<button class="uj" data-a="zdjecie" data-id="${f.id}">${miniatura(f)}<span><b>Poprzednia próba</b><small>Starsze zdjęcie tego samego miejsca</small></span>${kolko(f)}</button>`).join('')}<div class="dwa"><button class="lacze" data-a="dodatkowe" data-k="${l[0].kp}">Zrób kolejne</button><button class="lacze" data-a="wgraj" data-k="${l[0].kp}">Wgraj z Aparatu</button></div></section>`).join('')}
   ${luzne.length ? `<section class="pok"><h2>Nieprzypisane zdjęcia</h2><button class="glowny" data-a="przypisz" style="margin-bottom:12px">Przypisz do pomieszczeń</button>${luzne.map((f) => `<button class="uj" data-a="zdjecie" data-id="${f.id}">${miniatura(f)}<span><b>${f.typ ? POKOJE[f.typ].nazwa : 'Bez pomieszczenia'}</b><small>${esc(f.mistrz?.werdykt || f.ocena?.rady[0] || '')}</small></span>${kolko(f)}</button>`).join('')}</section>` : ''}
   <section class="pok" style="display:grid;gap:10px"><button class="drugi" data-a="wgraj">Wgraj zdjęcia z Aparatu</button>${z.length && !luzne.length ? '<button class="drugi" data-a="przypisz">Przenieś zdjęcia do innych pomieszczeń</button>' : ''}${M.dostepny() && z.length ? '<button class="drugi" data-a="mistrz">Niech Claude oceni wszystkie zdjęcia</button>' : ''}<button class="lacze zle" data-a="usun-sesje">Usuń tę nieruchomość</button></section>`;
   const brak = u.find((x) => !najlepsze(s, x.klucz));
-  dol(`<div class="${z.length ? 'dwa' : ''}">${brak ? `<button class="glowny" data-a="rob" data-k="${brak.klucz}">${ik('aparat')}${gotowe ? 'Rób dalej' : 'Zacznij robić zdjęcia'}</button>` : ''}${z.length ? `<button class="${brak ? 'drugi' : 'glowny'}" data-a="eksport">Pobierz zdjęcia</button>` : ''}${!brak && z.length ? '<button class="drugi" data-a="wgraj">Dodaj zdjęcia</button>' : ''}</div>`);
+  dol(`<div class="${z.length ? 'dwa' : ''}">${brak ? `<button class="glowny" data-a="rob" data-k="${brak.klucz}">${ik('aparat')}${gotowe ? 'Rób dalej' : 'Zacznij robić zdjęcia'}</button>` : ''}${z.length ? `<button class="${brak ? 'drugi' : 'glowny'}" data-a="eksport">Zapisz lub wyślij</button>` : ''}${!brak && z.length ? '<button class="drugi" data-a="wgraj">Dodaj zdjęcia</button>' : ''}</div>`);
 }
 // zaznaczasz kilka zdjęć i dotykasz pomieszczenia; kafelki układają się na nowo tylko po przypisaniu, żeby nic nie uciekło spod palca
 const wybrane = new Set();
@@ -121,7 +123,7 @@ async function rysujZdjecie() {
   for (const k of ['sila', 'jasnosc', 'prostuj']) $('#' + k).onchange = (e) => { z.ust[k] = k === 'prostuj' ? e.target.checked : Number(e.target.value); przerob(z); };
   $('#przypisz').onchange = async (e) => { const w = wnetrze(z); await przenies(z, e.target.value || null); if (wnetrze(z) !== w) przerob(z); else { rysuj(false); dymek('Zapisane'); } };
 }
-function rysuj(przewin = true) { const y = scrollY; ({ start: rysujStart, nowa: rysujNowa, sesja: rysujSesja, zdjecie: rysujZdjecie, przypisz: rysujPrzypisz })[S.widok](); scrollTo(0, przewin ? 0 : y); }
+function rysuj(przewin = true) { const y = scrollY; ({ start: rysujStart, nowa: rysujNowa, sesja: rysujSesja, zdjecie: rysujZdjecie, przypisz: rysujPrzypisz, wybor: rysujWybor })[S.widok](); scrollTo(0, przewin ? 0 : y); }
 const idz = (w) => { S.widok = w; rysuj(); };
 
 // ---------- kolejka obróbki ----------
@@ -143,8 +145,9 @@ async function miel() {
       z.mini = await zmniejszBlob(b, 480, 0.82); zwolnij(z.id + '-wyn'); zwolnij(z.id + '-mini'); z.stan = 'gotowe'; delete z.blad;
     } catch (e) { z.stan = 'blad'; z.blad = e.message || 'Spróbuj jeszcze raz.'; }
     if (!S.zdjecia.has(z.id)) { await DB.usun('pliki', z.id + '-wyn'); continue; }
-    await DB.zapisz('zdjecia', z.id, z).catch(() => dymek('Brak miejsca w telefonie. Pobierz zdjęcia i usuń stare sesje.', 6000));
+    await DB.zapisz('zdjecia', z.id, z).catch(() => dymek('Brak miejsca w telefonie. Zapisz zdjęcia i usuń stare nieruchomości.', 6000));
     if (S.widok === 'sesja' || (S.widok === 'zdjecie' && S.zdjecie === z) || S.widok === 'start') rysuj(false);
+    if (S.widok === 'wybor' && S.sesja?.id === z.sesja) przygotujWybor();
     if (S.widok === 'przypisz') { const k = $(`.kafel[data-id="${z.id}"]`); if (k) k.style.cssText = tloKafla(z); }
     if (!ap.hidden) miniAparatu();
   }
@@ -159,7 +162,7 @@ async function pomiar(z, org) {
   if (!z.typ) { z.typ = W.zgadnijPokoj(z.wykryte); if (z.typ) dopasuj(z); }
   z.ocena = ocen(m, { wykryte: z.wykryte, wnetrze: wnetrze(z), ob: z.ob || 1, W: sr.width, H: sr.height, wysokosc: Math.min(z.W, z.H) });
   if (wnetrze(z) && await Promise.race([OKO.wczytaj(), new Promise((r) => setTimeout(() => r(false), 60000))])) {
-    const k = OKO.punkty(await OKO.ocen(c)), o = z.ocena; o.czesci = { 'Kompozycja': k, ...o.czesci }; o.pkt = Math.round((o.pkt + k) / 2);
+    const r = await OKO.ocenZOdciskiem(c), k = OKO.punkty(r.y), o = z.ocena; z.odcisk = r.odcisk; o.czesci = { 'Kompozycja': k, ...o.czesci }; o.pkt = Math.round((o.pkt + k) / 2);
     if (k < 45) o.rady.unshift('Kadr jest słaby. Pokaż większą część pokoju i mniej pustej ściany.');
   }
   c.width = c.height = 0;
@@ -419,19 +422,70 @@ function kolejnosc(s) {
   const w = (z) => (z === okl ? -1 : (POKOJE[z.typ]?.kolej ?? 20) + (z.typ === 'elewacja' && s.rodzaj === 'mieszkanie' ? 12.5 : 0) + Math.max(0, u.findIndex((x) => x.klucz === z.klucz)) / 100);
   return l.sort((a, b) => w(a) - w(b));
 }
+// ---------- wybór do ogłoszenia ----------
+const waga = (s, typ) => (POKOJE[typ]?.kolej ?? 20) + (typ === 'elewacja' && s.rodzaj === 'mieszkanie' ? 12.5 : 0);
+const wyborSesji = (s) => (s.wyb ??= { tryb: 'ogloszenie', plus: [], minus: [] });
+function grupyZdjec(s) { // pomieszczenia w kolejności ogłoszenia; zdjęcia bez pomieszczenia na końcu
+  const g = pokojeSesji(s).map(([kp, nazwa]) => ({ kp, nazwa, typ: kp.replace(/-\d+$/, ''), zdjecia: [] })), bez = { kp: '', nazwa: 'Bez pomieszczenia', typ: null, zdjecia: [] };
+  for (const z of zSesji(s)) if (z.stan === 'gotowe') (g.find((x) => x.kp === pokojZdjecia(z)) || bez).zdjecia.push(z);
+  return [...g.sort((a, b) => waga(s, a.typ) - waga(s, b.typ)), bez].filter((x) => x.zdjecia.length);
+}
+function dobierz(s, tryb) {
+  const g = grupyZdjec(s); if (tryb === 'wszystkie') return g.flatMap((x) => x.zdjecia.map((z) => z.id));
+  return wybierzZdjecia(g.filter((x) => x.typ).map((x) => ({ typ: x.typ, zdjecia: x.zdjecia.map((z) => ({ id: z.id, pkt: punkty(z), kadr: z.ocena?.czesci?.Kompozycja, odcisk: z.odcisk })) })), { rodzaj: s.rodzaj, tryb, zawsze: okladka(s)?.id });
+}
+function zestaw(s) { // gotowa lista: główne, potem pokoje, a w pokoju od najlepszego
+  const w = wyborSesji(s), auto = dobierz(s, w.tryb), jest = new Set([...auto.filter((i) => !w.minus.includes(i)), ...w.plus]), okl = okladka(s), nr = (z) => { const i = auto.indexOf(z.id); return i < 0 ? 999 : i; };
+  const l = grupyZdjec(s).flatMap((g) => g.zdjecia.filter((z) => jest.has(z.id)).sort((a, b) => nr(a) - nr(b))); return l.includes(okl) ? [okl, ...l.filter((z) => z !== okl)] : l;
+}
+let licze = null; // { n, z } w trakcie porównywania zdjęć
+async function przygotujWybor() {
+  if (licze) return; const s = S.sesja, brak = () => zSesji(s).filter((z) => z.stan === 'gotowe' && z.mini && (!z.odcisk || (wnetrze(z) && z.ocena && !('Kompozycja' in z.ocena.czesci))));
+  let l = brak(); if (!l.length) { rysuj(false); return; }
+  licze = { n: 0, z: l.length }; rysuj(false);
+  try {
+    if (await OKO.wczytaj()) for (const z of l) {
+      const c = zPlotnaObraz(await obraz(z.mini)), r = await OKO.ocenZOdciskiem(c); z.odcisk = r.odcisk;
+      if (wnetrze(z) && z.ocena && !('Kompozycja' in z.ocena.czesci)) { const k = OKO.punkty(r.y); z.ocena.czesci = { Kompozycja: k, ...z.ocena.czesci }; z.ocena.pkt = Math.round((z.ocena.pkt + k) / 2); }
+      if (S.zdjecia.has(z.id)) await DB.zapisz('zdjecia', z.id, z).catch(() => {}); licze.n++; const e = $('#licze'); if (e) e.textContent = `Porównuję zdjęcia: ${licze.n} z ${licze.z}`;
+    } else dymek('Model się nie wczytał, więc nie odróżnię podobnych ujęć. Sprawdź wybór.', 6000);
+  } catch (e) { console.warn(e); dymek('Nie udało się porównać wszystkich zdjęć. Sprawdź wybór.', 6000); }
+  licze = null; if (S.widok === 'wybor' && S.sesja === s) rysuj(false);
+}
+const zPlotnaObraz = (i) => { const c = document.createElement('canvas'); c.width = i.naturalWidth || i.width; c.height = i.naturalHeight || i.height; c.getContext('2d').drawImage(i, 0, 0); i.close?.(); return c; };
+function rysujWybor() {
+  const s = S.sesja, w = wyborSesji(s), g = grupyZdjec(s), dl = zSesji(s).filter((z) => z.stan === 'czeka').length, wsz = g.reduce((a, x) => a + x.zdjecia.length, 0);
+  const glowa = `${gora('sesja', '')}<h1>Zdjęcia do ogłoszenia</h1>`;
+  if (licze) { ekran.innerHTML = `${glowa}<div class="wynik"><span class="pkt cz"><i class="kreci"></i></span><div><h2>Wybieram najlepsze</h2><p class="szary" id="licze">Porównuję zdjęcia: ${licze.n} z ${licze.z}</p></div></div>`; dol(''); return; }
+  const l = zestaw(s), jest = new Set(l.map((z) => z.id)), bez = g.find((x) => !x.typ);
+  ekran.innerHTML = `${glowa}<p class="szary">${w.tryb === 'wszystkie' ? 'Zaznaczone są wszystkie.' : 'Zaznaczyłem zdjęcia dobre i różne od siebie.'} Dotknij zdjęcia, żeby je dodać albo wyrzucić.</p>
+  <div class="chipy trzy">${[['ogloszenie', 'Najlepsze'], ['jedno', 'Po jednym'], ['wszystkie', 'Wszystkie']].map(([k, n]) => `<button class="chip" data-a="tryb" data-k="${k}" aria-pressed="${w.tryb === k}">${n}: ${dobierz(s, k).length}</button>`).join('')}</div>
+  ${dl ? `<p class="uwaga">Jeszcze obrabiam: ${dl}. Dołączę je do wyboru, gdy skończę.</p>` : ''}${bez ? `<p class="uwaga">Bez pomieszczenia: ${bez.zdjecia.length}. Z nich sam nie wybieram. <button class="lacze" data-a="przypisz">Przypisz je teraz</button></p>` : ''}
+  ${g.map((x) => { const naj = Math.max(...x.zdjecia.map(punkty)), kol = [...x.zdjecia].sort((a, b) => jest.has(b.id) - jest.has(a.id) || l.indexOf(a) - l.indexOf(b) || punkty(b) - punkty(a)); return `<section class="pok"><h2>${esc(x.nazwa)}</h2>${x.typ && naj < 55 ? '<p class="szary" style="margin:-6px 0 10px">Tu warto powtórzyć zdjęcie.</p>' : ''}<div class="kafle ogl">${kol.map((z) => `<button class="kafel" data-a="przelacz" data-id="${z.id}" aria-label="${esc(x.nazwa)}, ocena ${punkty(z)}" aria-pressed="${jest.has(z.id)}" style="${tloKafla(z)}"><em>${punkty(z)}</em><b hidden>Główne</b><i></i></button>`).join('')}</div></section>`; }).join('')}`;
+  dolWybor(wsz);
+}
+function dolWybor() {
+  const l = zestaw(S.sesja), n = l.length; dol(`<div><button class="glowny" data-a="eksport-okno" ${n ? '' : 'disabled'}>${n ? `Zapisz lub wyślij ${n} ${odm(n, 'zdjęcie', 'zdjęcia', 'zdjęć')}` : 'Zaznacz choć jedno zdjęcie'}</button></div>`);
+  for (const k of document.querySelectorAll('.ogl .kafel')) k.querySelector('b').hidden = k.dataset.id !== l[0]?.id;
+}
+async function przelacz(b) {
+  const s = S.sesja, w = wyborSesji(s), i = b.dataset.id, auto = dobierz(s, w.tryb).includes(i), tak = b.getAttribute('aria-pressed') !== 'true';
+  w.plus = w.plus.filter((x) => x !== i); w.minus = w.minus.filter((x) => x !== i); if (tak && !auto) w.plus.push(i); if (!tak && auto) w.minus.push(i);
+  b.setAttribute('aria-pressed', tak); dolWybor(); await DB.zapisz('sesje', s.id, s).catch(() => {});
+}
 function oknoEksportu() {
-  const l = kolejnosc(S.sesja), dl = zSesji(S.sesja).filter((z) => z.stan === 'czeka').length;
-  okno.innerHTML = `<h2>Pobierz ${l.length} ${odm(l.length, 'zdjęcie', 'zdjęcia', 'zdjęć')}</h2><p>Ułożone jak w dobrym ogłoszeniu: najpierw główne, potem salon, kuchnia i reszta.${dl ? ` Jeszcze obrabiam: ${dl}.` : ''}</p><div class="stos"><button class="glowny" data-a="paczka" data-k="portal" ${l.length ? '' : 'disabled'}>Na portale (2048 × 1536)</button><button class="drugi" data-a="paczka" data-k="pelne" ${l.length ? '' : 'disabled'}>Pełny rozmiar</button><button class="lacze" data-a="zamknij">Anuluj</button></div>`; okno.showModal();
+  const l = zestaw(S.sesja);
+  okno.innerHTML = `<h2>${l.length} ${odm(l.length, 'zdjęcie', 'zdjęcia', 'zdjęć')} po obróbce</h2><p>Ułożone jak w ogłoszeniu: najpierw główne, potem salon, kuchnia i reszta.</p><div class="stos"><button class="glowny" data-a="paczka" data-k="portal" ${l.length ? '' : 'disabled'}>Do ogłoszenia i wysłania</button><button class="drugi" data-a="paczka" data-k="pelne" ${l.length ? '' : 'disabled'}>W pełnym rozmiarze</button><button class="lacze" data-a="zamknij">Anuluj</button></div>`; okno.showModal();
 }
 async function paczka(rodzaj, b) {
-  b.disabled = true; b.textContent = 'Przygotowuję…'; const s = S.sesja, l = kolejnosc(s), pliki = [];
+  b.disabled = true; b.textContent = 'Przygotowuję…'; const s = S.sesja, l = zestaw(s), pliki = [];
   try {
     for (let i = 0; i < l.length; i++) { const z = l[i]; let blob = await DB.wez('pliki', z.id + '-wyn'); if (rodzaj === 'portal') blob = await zmniejszBlob(blob, 2048, 0.92, 4.5e6); pliki.push({ nazwa: `${String(i + 1).padStart(2, '0')}_${nazwaPliku(POKOJE[z.typ]?.nazwa || 'zdjecie')}.jpg`, blob }); b.textContent = `Przygotowuję ${i + 1} z ${l.length}`; }
     const f = pliki.map((p) => new File([p.blob], p.nazwa, { type: 'image/jpeg' }));
     // zapis musi wyjść prosto z dotknięcia, więc wszystko jest gotowe wcześniej
     if (!window.claude && navigator.canShare?.({ files: f })) {
-      okno.innerHTML = `<h2>Gotowe do zapisania</h2><p>Na następnym ekranie wybierz zachowanie obrazów, a wszystkie naraz trafią do Zdjęć.</p><div class="stos"><button class="glowny" id="zapisz">Zapisz</button><button class="lacze" data-a="zamknij">Anuluj</button></div>`;
-      $('#zapisz').onclick = () => navigator.share({ files: f }).then(async () => { okno.close(); s.pobrane = Date.now(); await DB.zapisz('sesje', s.id, s).catch(() => {}); rysuj(false); dymek('Gotowe'); }, (e) => { if (e.name !== 'AbortError') dymek('Nie udało się zapisać. Spróbuj jeszcze raz.'); });
+      okno.innerHTML = `<h2>Gotowe</h2><p>Na następnym ekranie wybierz osobę albo aplikację, do której chcesz je wysłać. Żeby mieć je w Zdjęciach, wybierz zachowanie obrazów.</p><div class="stos"><button class="glowny" id="zapisz">Wyślij lub zapisz</button><button class="lacze" data-a="zamknij">Anuluj</button></div>`;
+      $('#zapisz').onclick = () => navigator.share({ files: f }).then(async () => { okno.close(); for (const z of l) { z.oddane = true; await DB.zapisz('zdjecia', z.id, z).catch(() => {}); } rysuj(false); dymek('Gotowe'); }, (e) => { if (e.name !== 'AbortError') dymek('Nie udało się zapisać. Spróbuj jeszcze raz.'); });
       return;
     }
     // strona Claude nie pozwala przekazać do iPhone'a wielu plików naraz, za to pojedynczy obraz przechodzi
@@ -449,7 +503,7 @@ async function paczka(rodzaj, b) {
 const pytaj = (t, opis, co) => { okno.innerHTML = `<h2>${t}</h2><p>${opis}</p><div class="stos"><button class="drugi zle" data-a="${co}">Usuń</button><button class="drugi" data-a="zamknij">Zostaw</button></div>`; okno.showModal(); };
 async function usunZdjecie(z) { S.zdjecia.delete(z.id); for (const k of ['-org', '-wyn', '-mini']) zwolnij(z.id + k); { const s = S.sesje.find((q) => q.id === z.sesja); if (s && z.klucz) { zwolnijMiejsce(s, z.klucz); await DB.zapisz('sesje', s.id, s).catch(() => {}); } } await DB.usun('zdjecia', z.id); await DB.usun('pliki', z.id + '-org'); await DB.usun('pliki', z.id + '-wyn'); }
 function instrukcja() {
-  okno.innerHTML = `<h2>Jak to działa</h2><ol class="ins"><li><b>Zaznaczasz, jakie są pomieszczenia.</b></li><li><b>Pokazujesz mi każde z nich.</b> Obracasz się powoli z telefonem, a ja oceniam każdy kadr.</li><li><b>Wybieram najlepszy kadr.</b> Możesz sprawdzić kilka miejsc, a ja powiem, z którego wychodzi lepiej.</li><li><b>Robisz to, co mówi duży napis.</b> Gdy zrobi się zielony, nie ruszaj się, a zdjęcie zrobi się samo.</li><li><b>Na końcu dotykasz „Pobierz zdjęcia”.</b> Są już poprawione i ułożone.</li></ol><p class="szary">Biały okrągły przycisk robi zdjęcie od razu, kiedy tylko chcesz.</p><div class="stos"><button class="glowny" data-a="zamknij">Rozumiem</button></div>`;
+  okno.innerHTML = `<h2>Jak to działa</h2><ol class="ins"><li><b>Zaznaczasz, jakie są pomieszczenia.</b></li><li><b>Pokazujesz mi każde z nich.</b> Obracasz się powoli z telefonem, a ja oceniam każdy kadr.</li><li><b>Wybieram najlepszy kadr.</b> Możesz sprawdzić kilka miejsc, a ja powiem, z którego wychodzi lepiej.</li><li><b>Robisz to, co mówi duży napis.</b> Gdy zrobi się zielony, nie ruszaj się, a zdjęcie zrobi się samo.</li><li><b>Na końcu dotykasz „Zapisz lub wyślij”.</b> Sam wybieram najlepsze zdjęcia z każdego pomieszczenia, a Ty możesz ten wybór zmienić.</li></ol><p class="szary">Biały okrągły przycisk robi zdjęcie od razu, kiedy tylko chcesz.</p><div class="stos"><button class="glowny" data-a="zamknij">Rozumiem</button></div>`;
   okno.showModal(); pamiec.set('instrukcja', '1');
 }
 const AKCJE = {
@@ -465,7 +519,7 @@ const AKCJE = {
   wiecej: (b) => { S.nowa.pokoje[b.dataset.k] = Math.min(9, (S.nowa.pokoje[b.dataset.k] || 0) + 1); rysuj(false); }, mniej: (b) => { S.nowa.pokoje[b.dataset.k]--; rysuj(false); },
   utworz: async () => { const n = S.nowa; n.nazwa = n.nazwa.trim() || `${RODZAJE[n.rodzaj].nazwa}, ${new Date().toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' })}`; if (!n.id) { n.id = id(); n.t = Date.now(); } S.sesje = [...S.sesje.filter((x) => x.id !== n.id), n]; S.sesja = n; await DB.zapisz('sesje', n.id, n).catch(() => {}); idz('sesja'); },
   rob: (b) => aparat(b.dataset.k), zdjecie: (b) => { S.zdjecie = S.zdjecia.get(b.dataset.id); idz('zdjecie'); }, wgraj: (b) => { celWgrania = b.dataset.k || null; if (okno.open) okno.close(); $('#pliki').click(); }, zamknij: () => okno.close(),
-  mistrz: () => ocenMistrzem(kolejnosc(S.sesja).filter((z) => !z.mistrz)), mistrz1: () => ocenMistrzem([S.zdjecie]), eksport: oknoEksportu, paczka: (b) => paczka(b.dataset.k, b),
+  mistrz: () => ocenMistrzem(kolejnosc(S.sesja).filter((z) => !z.mistrz)), mistrz1: () => ocenMistrzem([S.zdjecie]), eksport: () => { S.widok = 'wybor'; scrollTo(0, 0); return przygotujWybor(); }, 'eksport-okno': oknoEksportu, przelacz, tryb: async (b) => { S.sesja.wyb = { tryb: b.dataset.k, plus: [], minus: [] }; rysuj(false); await DB.zapisz('sesje', S.sesja.id, S.sesja).catch(() => {}); }, paczka: (b) => paczka(b.dataset.k, b),
   glowne: async () => { S.sesja.okladka = S.zdjecie.id; await DB.zapisz('sesje', S.sesja.id, S.sesja); rysuj(false); },
   usun: () => pytaj('Usunąć to zdjęcie?', 'Zniknie oryginał i wersja po obróbce. Nie da się tego cofnąć.', 'usun-tak'), 'usun-tak': async () => { okno.close(); await usunZdjecie(S.zdjecie); S.zdjecie = null; idz('sesja'); },
   'usun-sesje': () => pytaj('Usunąć tę nieruchomość?', 'Znikną wszystkie jej zdjęcia. Nie da się tego cofnąć.', 'usun-sesje-tak'),

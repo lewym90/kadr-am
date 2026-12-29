@@ -25,6 +25,8 @@ export function punkty(y) {
   return 100;
 }
 export async function ocen(c) { const [y] = await wyslij('ocen', [wytnij(c)]); return y; }
+// → { y, odcisk }: ocena i opis obrazu do porównywania zdjęć
+export async function ocenZOdciskiem(c) { const [r] = await wyslij('odcisk', [wytnij(c)]); return r; }
 // → { y: ocena kadru, bok: dodatni, gdy lepsza jest prawa strona }
 export async function ocenBoki(c) {
   const t = performance.now(), [y, l, p] = await wyslij('ocen', [wytnij(c), wytnij(c, 0, 0.125, 0.75), wytnij(c, 0.25, 0.125, 0.75)]);

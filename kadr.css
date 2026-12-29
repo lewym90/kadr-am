@@ -106,3 +106,9 @@ dialog { border: 0; padding: 24px 20px calc(var(--d) + 20px); border-radius: 26p
 .kafel[aria-pressed=true] { box-shadow: inset 0 0 0 4px #C99545; } .kafel[aria-pressed=true]::before { content: ''; position: absolute; inset: 4px; border-radius: 6px; background: #ffffff59; }
 .kafel[aria-pressed=true] i { background: #8A5A12; } .kafel[aria-pressed=true] i::after { content: ''; position: absolute; left: 7px; top: 3px; width: 6px; height: 11px; border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
 .dol.pelny { background: #fff; border-radius: 22px 22px 0 0; box-shadow: 0 -6px 28px #3c2a1024; } .wybor .chipy { max-height: 38vh; overflow-y: auto; }
+
+/* wybór do ogłoszenia: wybrane wyraźne, reszta przygaszona */
+.ogl .kafel::before { content: ''; position: absolute; inset: 0; border-radius: 10px; background: #f5f3f180; } .ogl .kafel[aria-pressed=true]::before { content: none; }
+.ogl .kafel em { position: absolute; left: 7px; bottom: 7px; min-width: 28px; padding: 3px 6px; border-radius: 9px; background: #1F1D1Ad9; color: #fff; font: 600 13px/1.2 inherit; font-family: inherit; font-style: normal; text-align: center; }
+.ogl .kafel b { position: absolute; left: 7px; top: 7px; padding: 3px 8px; border-radius: 9px; background: #8A5A12; color: #fff; font-size: 13px; line-height: 1.3; } .ogl .kafel b[hidden] { display: none; }
+.trzy { margin-top: 16px; flex-wrap: nowrap; } .trzy .chip { flex: auto; padding: 0 8px; font-size: 15px; white-space: nowrap; }
