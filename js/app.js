@@ -131,7 +131,7 @@ const TOK = id(); // kierunki z czujnika są ważne tylko do zamknięcia aplikac
 const wnetrze = (z) => POKOJE[z.typ]?.wnetrze ?? true;
 const kolejka = []; let mieli = false;
 const BOK = 3264; // 8 Mpx: więcej niż pokazują portale, a telefon nie dławi się pamięcią
-function przerob(z) { z.stan = 'czeka'; DB.zapisz('zdjecia', z.id, z).catch(() => {}); kolejka.push(z.id); if (S.widok === 'sesja' || S.widok === 'zdjecie') rysuj(false); miel(); }
+function przerob(z) { z.stan = 'czeka'; z.poObrobce = false; DB.zapisz('zdjecia', z.id, z).catch(() => {}); kolejka.push(z.id); if (S.widok === 'sesja' || S.widok === 'zdjecie') rysuj(false); miel(); }
 async function miel() {
   if (mieli) return; mieli = true;
   while (kolejka.length) {
@@ -142,7 +142,7 @@ async function miel() {
       const w = await praca.zrob('obrob', { data: i.data, width: i.width, height: i.height }, { ...z.ust, wnetrze: wnetrze(z) });
       z.par = { obrot: w.par.obrot, piony: w.par.piony };
       const b = await jpeg(w, 1e9, 0.93); await DB.zapisz('pliki', z.id + '-wyn', b);
-      z.mini = await zmniejszBlob(b, 480, 0.82); zwolnij(z.id + '-wyn'); zwolnij(z.id + '-mini'); z.stan = 'gotowe'; delete z.blad;
+      z.mini = await zmniejszBlob(b, 480, 0.82); zwolnij(z.id + '-wyn'); zwolnij(z.id + '-mini'); await ocenGotowe(z); z.stan = 'gotowe'; delete z.blad;
     } catch (e) { z.stan = 'blad'; z.blad = e.message || 'Spróbuj jeszcze raz.'; }
     if (!S.zdjecia.has(z.id)) { await DB.usun('pliki', z.id + '-wyn'); continue; }
     await DB.zapisz('zdjecia', z.id, z).catch(() => dymek('Brak miejsca w telefonie. Zapisz zdjęcia i usuń stare nieruchomości.', 6000));
@@ -161,11 +161,19 @@ async function pomiar(z, org) {
   z.wykryte = W.wykryj(c, z.typ);
   if (!z.typ) { z.typ = W.zgadnijPokoj(z.wykryte); if (z.typ) dopasuj(z); }
   z.ocena = ocen(m, { wykryte: z.wykryte, wnetrze: wnetrze(z), ob: z.ob || 1, W: sr.width, H: sr.height, wysokosc: Math.min(z.W, z.H) });
-  if (wnetrze(z) && await Promise.race([OKO.wczytaj(), new Promise((r) => setTimeout(() => r(false), 60000))])) {
-    const r = await OKO.ocenZOdciskiem(c), k = OKO.punkty(r.y), o = z.ocena; z.odcisk = r.odcisk; o.czesci = { 'Kompozycja': k, ...o.czesci }; o.pkt = Math.round((o.pkt + k) / 2);
-    if (k < 45) o.rady.unshift('Kadr jest słaby. Pokaż większą część pokoju i mniej pustej ściany.');
-  }
   c.width = c.height = 0;
+}
+// Ocena gotowego zdjęcia, takiego, jakie zobaczy odbiorca: po obróbce i ręcznych poprawkach. Z oryginału zostają rady,
+// ostrość i porządek, bo tego obróbka nie zmienia.
+async function ocenGotowe(z) {
+  const c = zPlotnaObraz(await obraz(z.mini)), m = await praca.zrob('zmierz', c.getContext('2d').getImageData(0, 0, c.width, c.height)); delete m.mini; m.ostrosc = z.miara?.ostrosc ?? 6.5;
+  const o = ocen(m, { wykryte: z.wykryte, wnetrze: wnetrze(z), ob: z.ob || 1, W: c.width, H: c.height }), SLABY = 'Kadr jest słaby. Pokaż większą część pokoju i mniej pustej ściany.';
+  o.rady = (z.ocena?.rady || []).filter((r) => r !== SLABY); let pelna = false;
+  if (await Promise.race([OKO.wczytaj(), new Promise((r) => setTimeout(() => r(false), 60000))])) {
+    const r = await OKO.ocenZOdciskiem(c); z.odcisk = r.odcisk; pelna = true;
+    if (wnetrze(z)) { const k = OKO.punkty(r.y); o.czesci = { Kompozycja: k, ...o.czesci }; o.pkt = Math.round((o.pkt + k) / 2); if (k < 45) o.rady.unshift(SLABY); }
+  }
+  c.width = c.height = 0; z.ocena = o; z.poObrobce = pelna; return pelna;
 }
 // każde zdjęcie ma własne miejsce w pomieszczeniu; gdy wolnych brakuje, pokój dostaje kolejne
 function miejsceW(s, kp, z) {
@@ -440,13 +448,12 @@ function zestaw(s) { // gotowa lista: główne, potem pokoje, a w pokoju od najl
 }
 let licze = null; // { n, z } w trakcie porównywania zdjęć
 async function przygotujWybor() {
-  if (licze) return; const s = S.sesja, brak = () => zSesji(s).filter((z) => z.stan === 'gotowe' && z.mini && (!z.odcisk || (wnetrze(z) && z.ocena && !('Kompozycja' in z.ocena.czesci))));
+  if (licze) return; const s = S.sesja, brak = () => zSesji(s).filter((z) => z.stan === 'gotowe' && z.mini && !z.poObrobce);
   let l = brak(); if (!l.length) { rysuj(false); return; }
   licze = { n: 0, z: l.length }; rysuj(false);
   try {
     if (await OKO.wczytaj()) for (const z of l) {
-      const c = zPlotnaObraz(await obraz(z.mini)), r = await OKO.ocenZOdciskiem(c); z.odcisk = r.odcisk;
-      if (wnetrze(z) && z.ocena && !('Kompozycja' in z.ocena.czesci)) { const k = OKO.punkty(r.y); z.ocena.czesci = { Kompozycja: k, ...z.ocena.czesci }; z.ocena.pkt = Math.round((z.ocena.pkt + k) / 2); }
+      await ocenGotowe(z);
       if (S.zdjecia.has(z.id)) await DB.zapisz('zdjecia', z.id, z).catch(() => {}); licze.n++; const e = $('#licze'); if (e) e.textContent = `Porównuję zdjęcia: ${licze.n} z ${licze.z}`;
     } else dymek('Model się nie wczytał, więc nie odróżnię podobnych ujęć. Sprawdź wybór.', 6000);
   } catch (e) { console.warn(e); dymek('Nie udało się porównać wszystkich zdjęć. Sprawdź wybór.', 6000); }
@@ -458,7 +465,7 @@ function rysujWybor() {
   const glowa = `${gora('sesja', '')}<h1>Zdjęcia do ogłoszenia</h1>`;
   if (licze) { ekran.innerHTML = `${glowa}<div class="wynik"><span class="pkt cz"><i class="kreci"></i></span><div><h2>Wybieram najlepsze</h2><p class="szary" id="licze">Porównuję zdjęcia: ${licze.n} z ${licze.z}</p></div></div>`; dol(''); return; }
   const l = zestaw(s), jest = new Set(l.map((z) => z.id)), bez = g.find((x) => !x.typ);
-  ekran.innerHTML = `${glowa}<p class="szary">${w.tryb === 'wszystkie' ? 'Zaznaczone są wszystkie.' : 'Zaznaczyłem zdjęcia dobre i różne od siebie.'} Dotknij zdjęcia, żeby je dodać albo wyrzucić.</p>
+  ekran.innerHTML = `${glowa}<p class="szary">${w.tryb === 'wszystkie' ? 'Zaznaczone są wszystkie.' : 'Zaznaczyłem zdjęcia dobre i różne od siebie. Widzisz je po obróbce, z Twoimi poprawkami. Takie wyślę.'} Dotknij zdjęcia, żeby je dodać albo wyrzucić.</p>
   <div class="chipy trzy">${[['ogloszenie', 'Najlepsze'], ['jedno', 'Po jednym'], ['wszystkie', 'Wszystkie']].map(([k, n]) => `<button class="chip" data-a="tryb" data-k="${k}" aria-pressed="${w.tryb === k}">${n}: ${dobierz(s, k).length}</button>`).join('')}</div>
   ${dl ? `<p class="uwaga">Jeszcze obrabiam: ${dl}. Dołączę je do wyboru, gdy skończę.</p>` : ''}${bez ? `<p class="uwaga">Bez pomieszczenia: ${bez.zdjecia.length}. Z nich sam nie wybieram. <button class="lacze" data-a="przypisz">Przypisz je teraz</button></p>` : ''}
   ${g.map((x) => { const naj = Math.max(...x.zdjecia.map(punkty)), kol = [...x.zdjecia].sort((a, b) => jest.has(b.id) - jest.has(a.id) || l.indexOf(a) - l.indexOf(b) || punkty(b) - punkty(a)); return `<section class="pok"><h2>${esc(x.nazwa)}</h2>${x.typ && naj < 55 ? '<p class="szary" style="margin:-6px 0 10px">Tu warto powtórzyć zdjęcie.</p>' : ''}<div class="kafle ogl">${kol.map((z) => `<button class="kafel" data-a="przelacz" data-id="${z.id}" aria-label="${esc(x.nazwa)}, ocena ${punkty(z)}" aria-pressed="${jest.has(z.id)}" style="${tloKafla(z)}"><em>${punkty(z)}</em><b hidden>Główne</b><i></i></button>`).join('')}</div></section>`; }).join('')}`;
