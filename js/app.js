@@ -69,10 +69,34 @@ function rysujSesja() {
   const grupy = Map.groupBy ? Map.groupBy(u, (x) => x.pokoj) : u.reduce((m, x) => m.set(x.pokoj, [...(m.get(x.pokoj) || []), x]), new Map());
   ekran.innerHTML = `${gora('start', '<button class="lacze" data-a="zmien">Zmień listę</button>')}<h1>${esc(s.nazwa)}</h1><div class="postep"><i style="transform:scaleX(${u.length ? gotowe / u.length : 0})"></i></div><p class="szary">Zrobione ${gotowe} z ${u.length} zdjęć${slabe ? `, do powtórki: ${slabe}` : ''}</p>${SAMA && z.some((x) => x.t > (s.pobrane || 0)) ? `<p class="uwaga">Jeszcze niepobrane do Zdjęć: ${z.filter((x) => x.t > (s.pobrane || 0)).length}. Po sesji dotknij „Pobierz zdjęcia”.</p>` : ''}
   ${[...grupy].map(([p, l]) => `<section class="pok"><h2>${esc(p)}</h2>${l.map((x) => { const f = najlepsze(s, x.klucz), q = ujecie(x); return `<button class="uj" data-a="${f ? 'zdjecie' : 'rob'}" data-id="${f?.id || ''}" data-k="${x.klucz}">${miniatura(f) }<span><b>${esc(q.nazwa && !q.dodatkowe ? q.nazwa : `Zdjęcie ${x.nr + 1}`)}</b><small>${f ? (f === okl ? 'Zdjęcie główne' : esc(f.mistrz?.werdykt || f.ocena?.rady[0] || (f.stan === 'czeka' ? 'Obrabiam zdjęcie' : f.stan === 'blad' ? 'Nie udało się obrobić' : 'Bez uwag'))) : esc(q.nazwa || !POKOJE[x.typ].wnetrze ? q.stan : 'Pokażesz mi to miejsce, a wybiorę ujęcie')}</small></span>${f ? kolko(f) : ''}</button>`; }).join('')}${z.filter((f) => l.some((x) => x.klucz === f.klucz && najlepsze(s, x.klucz) !== f)).map((f) => `<button class="uj" data-a="zdjecie" data-id="${f.id}">${miniatura(f)}<span><b>Poprzednia próba</b><small>Nie trafi do pobranych zdjęć</small></span>${kolko(f)}</button>`).join('')}<div class="dwa"><button class="lacze" data-a="dodatkowe" data-k="${l[0].kp}">Zrób kolejne</button><button class="lacze" data-a="wgraj" data-k="${l[0].kp}">Wgraj z Aparatu</button></div></section>`).join('')}
-  ${luzne.length ? `<section class="pok"><h2>Nieprzypisane zdjęcia</h2><p class="szary">Też trafią do pobranych. Dotknij, żeby wybrać pomieszczenie.</p>${luzne.map((f) => `<button class="uj" data-a="zdjecie" data-id="${f.id}">${miniatura(f)}<span><b>${f.typ ? POKOJE[f.typ].nazwa : 'Wybierz pomieszczenie'}</b><small>${esc(f.mistrz?.werdykt || f.ocena?.rady[0] || '')}</small></span>${kolko(f)}</button>`).join('')}</section>` : ''}
-  <section class="pok" style="display:grid;gap:10px"><button class="drugi" data-a="wgraj">Wgraj zdjęcia z Aparatu</button>${M.dostepny() && z.length ? '<button class="drugi" data-a="mistrz">Niech Claude oceni wszystkie zdjęcia</button>' : ''}<button class="lacze zle" data-a="usun-sesje">Usuń tę nieruchomość</button></section>`;
+  ${luzne.length ? `<section class="pok"><h2>Nieprzypisane zdjęcia</h2><button class="glowny" data-a="przypisz" style="margin-bottom:12px">Przypisz do pomieszczeń</button>${luzne.map((f) => `<button class="uj" data-a="zdjecie" data-id="${f.id}">${miniatura(f)}<span><b>${f.typ ? POKOJE[f.typ].nazwa : 'Bez pomieszczenia'}</b><small>${esc(f.mistrz?.werdykt || f.ocena?.rady[0] || '')}</small></span>${kolko(f)}</button>`).join('')}</section>` : ''}
+  <section class="pok" style="display:grid;gap:10px"><button class="drugi" data-a="wgraj">Wgraj zdjęcia z Aparatu</button>${z.length && !luzne.length ? '<button class="drugi" data-a="przypisz">Przenieś zdjęcia do innych pomieszczeń</button>' : ''}${M.dostepny() && z.length ? '<button class="drugi" data-a="mistrz">Niech Claude oceni wszystkie zdjęcia</button>' : ''}<button class="lacze zle" data-a="usun-sesje">Usuń tę nieruchomość</button></section>`;
   const brak = u.find((x) => !najlepsze(s, x.klucz));
   dol(`<div class="${z.length ? 'dwa' : ''}">${brak ? `<button class="glowny" data-a="rob" data-k="${brak.klucz}">${ik('aparat')}${gotowe ? 'Rób dalej' : 'Zacznij robić zdjęcia'}</button>` : ''}${z.length ? `<button class="${brak ? 'drugi' : 'glowny'}" data-a="eksport">Pobierz zdjęcia</button>` : ''}${!brak && z.length ? '<button class="drugi" data-a="wgraj">Dodaj zdjęcia</button>' : ''}</div>`);
+}
+// zaznaczasz kilka zdjęć i dotykasz pomieszczenia; kafelki układają się na nowo tylko po przypisaniu, żeby nic nie uciekło spod palca
+const wybrane = new Set();
+const pokojeSesji = (s) => [...new Map(listaUjec(s).map((x) => [x.kp, x.pokoj]))];
+const pokojZdjecia = (z) => z.klucz?.replace(/-\d+$/, '') || null;
+const tloKafla = (z) => (z.mini ? `background-image:url(${url(z.id + '-mini', z.mini)})` : '');
+function rysujPrzypisz() {
+  const s = S.sesja, z = zSesji(s), p = pokojeSesji(s), znane = new Set(p.map(([k]) => k)); for (const i of wybrane) if (!S.zdjecia.has(i)) wybrane.delete(i);
+  const kafle = (n, l, k) => (l.length ? `<section class="pok"><div class="nagl"><h2>${esc(n)}</h2><button class="lacze" data-a="zaznacz-grupe" data-k="${k}">Zaznacz wszystkie</button></div><div class="kafle" data-grupa="${k}">${l.map((f) => `<button class="kafel" data-a="zaznacz" data-id="${f.id}" aria-label="Zdjęcie, ${esc(n)}" aria-pressed="${wybrane.has(f.id)}" style="${tloKafla(f)}"><i></i></button>`).join('')}</div></section>` : '');
+  ekran.innerHTML = `${gora('sesja', '')}<h1>Które zdjęcie gdzie?</h1><p class="szary">Zaznacz zdjęcia jednego pomieszczenia, a potem dotknij jego nazwy na dole.</p>${kafle('Bez pomieszczenia', z.filter((f) => !znane.has(pokojZdjecia(f))), '')}${p.map(([k, n]) => kafle(n, z.filter((f) => pokojZdjecia(f) === k), k)).join('')}<div id="zapas"></div>`;
+  dolPrzypisz();
+}
+function dolPrzypisz() {
+  const n = wybrane.size, s = S.sesja;
+  dol(n ? `<div class="wybor"><div class="nagl"><b>Zaznaczone: ${n}. Gdzie je przypisać?</b><button class="lacze" data-a="odznacz">Odznacz</button></div><div class="chipy">${pokojeSesji(s).map(([k, t]) => `<button class="chip" data-a="do-pokoju" data-k="${k}">${esc(t)}</button>`).join('')}</div></div>` : '<div><button class="glowny" data-a="sesja">Gotowe</button></div>');
+  $('.dol').classList.toggle('pelny', !!n); $('#zapas').style.height = `${n ? $('.dol').offsetHeight : 0}px`;
+  for (const g of document.querySelectorAll('.kafle')) g.previousElementSibling.lastElementChild.textContent = [...g.children].every((b) => wybrane.has(b.dataset.id)) ? 'Odznacz wszystkie' : 'Zaznacz wszystkie';
+}
+function zaznacz(b, tak = !wybrane.has(b.dataset.id)) { wybrane[tak ? 'add' : 'delete'](b.dataset.id); b.setAttribute('aria-pressed', tak); }
+async function doPokoju(kp) {
+  const s = S.sesja, l = zSesji(s).filter((z) => wybrane.has(z.id)), nazwa = pokojeSesji(s).find(([k]) => k === kp)[1]; wybrane.clear();
+  for (const z of l) { if (pokojZdjecia(z) === kp) continue; const w = wnetrze(z); await przenies(z, kp); if (wnetrze(z) !== w && !kolejka.includes(z.id)) przerob(z); }
+  const zostalo = zSesji(s).filter((z) => !pokojZdjecia(z)).length; if (S.widok !== 'przypisz' || S.sesja !== s) return;
+  if (!zostalo && S.byloLuzne) { idz('sesja'); dymek('Wszystkie zdjęcia mają swoje pomieszczenia'); } else { rysuj(false); dymek(`${nazwa}: dodane ${l.length}${zostalo ? `, zostało ${zostalo}` : ''}`); }
 }
 async function pokaz(z, k, b) {
   const klucz = `${z.id}-${k}`;
@@ -97,7 +121,7 @@ async function rysujZdjecie() {
   for (const k of ['sila', 'jasnosc', 'prostuj']) $('#' + k).onchange = (e) => { z.ust[k] = k === 'prostuj' ? e.target.checked : Number(e.target.value); przerob(z); };
   $('#przypisz').onchange = async (e) => { const w = wnetrze(z); await przenies(z, e.target.value || null); if (wnetrze(z) !== w) przerob(z); else { rysuj(false); dymek('Zapisane'); } };
 }
-function rysuj(przewin = true) { const y = scrollY; ({ start: rysujStart, nowa: rysujNowa, sesja: rysujSesja, zdjecie: rysujZdjecie })[S.widok](); scrollTo(0, przewin ? 0 : y); }
+function rysuj(przewin = true) { const y = scrollY; ({ start: rysujStart, nowa: rysujNowa, sesja: rysujSesja, zdjecie: rysujZdjecie, przypisz: rysujPrzypisz })[S.widok](); scrollTo(0, przewin ? 0 : y); }
 const idz = (w) => { S.widok = w; rysuj(); };
 
 // ---------- kolejka obróbki ----------
@@ -121,6 +145,7 @@ async function miel() {
     if (!S.zdjecia.has(z.id)) { await DB.usun('pliki', z.id + '-wyn'); continue; }
     await DB.zapisz('zdjecia', z.id, z).catch(() => dymek('Brak miejsca w telefonie. Pobierz zdjęcia i usuń stare sesje.', 6000));
     if (S.widok === 'sesja' || (S.widok === 'zdjecie' && S.zdjecie === z) || S.widok === 'start') rysuj(false);
+    if (S.widok === 'przypisz') { const k = $(`.kafel[data-id="${z.id}"]`); if (k) k.style.cssText = tloKafla(z); }
     if (!ap.hidden) miniAparatu();
   }
   mieli = false;
@@ -162,8 +187,8 @@ function dopasuj(z) {
   const s = S.sesje.find((x) => x.id === z.sesja), para = { kuchnia: 'aneks', aneks: 'kuchnia' }[z.typ], jest = (t) => t && s.pokoje[t]; if (!jest(z.typ) && jest(para)) z.typ = para;
   const l = listaUjec(s).filter((q) => q.typ === z.typ), x = l.find((q) => !najlepsze(s, q.klucz)) || (l.length ? miejsceW(s, l[0].kp, z) : null); if (x) { z.klucz = x.klucz; DB.zapisz('sesje', s.id, s).catch(() => {}); }
 }
-async function dodaj(blob, { klucz = null, typ = null, ob = 1, zrodlo, mini, t = Date.now() }) {
-  const z = { id: id(), sesja: S.sesja.id, klucz, typ, ob, zrodlo, t, ust: {}, stan: 'czeka', mini };
+async function dodaj(blob, { klucz = null, typ = null, ob = 1, zrodlo, mini, t = Date.now(), sesja = S.sesja }) {
+  const z = { id: id(), sesja: sesja.id, klucz, typ, ob, zrodlo, t, ust: {}, stan: 'czeka', mini };
   try { await DB.zapisz('pliki', z.id + '-org', blob); await DB.zapisz('zdjecia', z.id, z); if ((await DB.wez('pliki', z.id + '-org'))?.size !== blob.size) throw new Error('niezapisane'); } catch { dymek('To zdjęcie NIE zapisało się w telefonie. Najpewniej brakuje miejsca: pobierz gotowe zdjęcia i usuń stare nieruchomości.', 9000); return null; }
   S.zdjecia.set(z.id, z); kolejka.push(z.id); miel(); return z;
 }
@@ -171,10 +196,14 @@ let celWgrania = null;
 async function wgraj(pliki) {
   const kp = celWgrania, typ = kp?.replace(/-\d+$/, '') || null; celWgrania = null;
   const l = [...pliki].filter((f) => /image|heic|heif/i.test(f.type) || /\.(jpe?g|heic|heif|png|webp)$/i.test(f.name)).sort((a, b) => a.lastModified - b.lastModified); if (!l.length) return;
-  dymek(`Wgrywam ${l.length} ${odm(l.length, 'zdjęcie', 'zdjęcia', 'zdjęć')}. ${kp ? 'Zaraz je obrobię.' : 'Rozpoznam pokoje i obrobię.'}`, 5000);
-  let t = Date.now(); for (const f of l) await dodaj(f, { zrodlo: 'aparat', t: t++, typ, klucz: kp ? miejsceW(S.sesja, kp)?.klucz : null });
-  if (kp) await DB.zapisz('sesje', S.sesja.id, S.sesja).catch(() => {});
-  rysuj(false);
+  const s = S.sesja; let t = Date.now(), n = 0, ok = 0;
+  for (const f of l) {
+    dymek(`Wgrywam ${++n} z ${l.length}`, 60000); const mini = await zmniejszBlob(f, 480, 0.8).catch(() => undefined);
+    if (await dodaj(f, { zrodlo: 'aparat', t: t++, typ, sesja: s, mini, klucz: kp ? miejsceW(s, kp)?.klucz : null })) ok++; else break;
+  }
+  if (kp) await DB.zapisz('sesje', s.id, s).catch(() => {});
+  if (ok === l.length) dymek(`Wgrane: ${ok}`); if (S.sesja !== s || S.widok !== 'sesja') return;
+  if (!kp && ok) AKCJE.przypisz(); else rysuj(false);
 }
 
 // ---------- aparat ----------
@@ -425,6 +454,9 @@ function instrukcja() {
 }
 const AKCJE = {
   instrukcja, bezikony: () => { S.bezIkony = true; rysuj(); if (!pamiec.get('instrukcja')) instrukcja(); }, test: () => test(pamiec), obchod, przerwij: () => A.zapytanie?.abort(),
+  przypisz: () => { wybrane.clear(); S.byloLuzne = zSesji(S.sesja).some((z) => !pokojZdjecia(z)); idz('przypisz'); }, zaznacz: (b) => { D.hidden = true; zaznacz(b); dolPrzypisz(); }, 'do-pokoju': (b) => doPokoju(b.dataset.k),
+  'zaznacz-grupe': (b) => { const l = [...document.querySelector(`.kafle[data-grupa="${b.dataset.k}"]`).children], tak = !l.every((x) => wybrane.has(x.dataset.id)); for (const x of l) zaznacz(x, tak); D.hidden = true; dolPrzypisz(); },
+  odznacz: () => { for (const x of document.querySelectorAll('.kafel')) zaznacz(x, false); dolPrzypisz(); },
   dodatkowe: async (b) => { const s = S.sesja; s.dodatkowe = { ...s.dodatkowe, [b.dataset.k]: (s.dodatkowe?.[b.dataset.k] || 0) + 1 }; await DB.zapisz('sesje', s.id, s).catch(() => {}); rysuj(false); },
   pomin: () => nastepnePominiete(), koniec: zamknijAparat,
   start: () => { S.sesja = null; idz('start'); }, sesja: (b) => { S.sesja = S.sesje.find((s) => s.id === b.dataset.id) || S.sesja; S.zdjecie = null; idz('sesja'); },
