@@ -1,0 +1,34 @@
+zdjecie | zrób zdjęcie;zdjęcie;rób;zrób;cyknij;pstryknij;strzelaj;zrób mi zdjęcie;możesz zrobić zdjęcie;zrobisz zdjęcie;weź zrób zdjęcie;dobra rób zdjęcie;no to zrób fotkę;poproszę zdjęcie;zrób teraz zdjęcie;teraz zdjęcie;zrób to zdjęcie;chcę zrobić zdjęcie;proszę zrobić zdjęcie;kadr zrób zdjęcie;hej zrób zdjęcie;cyknij fotkę;strzel fotkę;pstryknij zdjęcie;sfotografuj to;fotografuj;naciśnij spust;wykonaj zdjęcie;okej zdjęcie;już możesz robić zdjęcie;robimy zdjęcie;dawaj zdjęcie;łap zdjęcie;zrób ładne zdjęcie
+za5 | zrób zdjęcie za pięć sekund;zdjęcie za pięć sekund;za pięć sekund zrób zdjęcie;poczekaj pięć sekund i zrób zdjęcie;za pięć sekund;włącz samowyzwalacz;zrób zdjęcie za chwilę;odliczaj pięć sekund;zdjęcie po pięciu sekundach
+za10 | zrób zdjęcie za dziesięć sekund;za dziesięć sekund zdjęcie;odlicz dziesięć sekund;odczekaj dziesięć sekund i rób zdjęcie
+za7 | zdjęcie za siedem sekund
+za20 | za dwadzieścia sekund zrób zdjęcie
+powtorz | jeszcze raz;zrób jeszcze raz;powtórz zdjęcie;powtórz to zdjęcie;zrób to zdjęcie jeszcze raz;jeszcze raz to samo;powtarzamy;powtórka;zróbmy to jeszcze raz;popraw to zdjęcie;zrób ponownie;zrób zdjęcie ponownie;od nowa;zrób znowu
+kolejne | jeszcze jedno;zrób jeszcze jedno;jeszcze jedno zdjęcie;kolejne zdjęcie;zrób kolejne zdjęcie;dodatkowe zdjęcie;zrób drugie zdjęcie;jeszcze jedno ujęcie tutaj;dodaj zdjęcie;zrób dodatkowe ujęcie;inne ujęcie
+dalej | dalej;następne;następny pokój;następne pomieszczenie;idziemy dalej;przejdź dalej;pomiń;pomiń to miejsce;kolejny pokój;lecimy dalej;przejdź do następnego;chodźmy dalej;zmień pokój;pomijamy to;kolejne pomieszczenie;następne miejsce
+wstecz | wróć;cofnij;poprzednie pomieszczenie;wracamy;wróć do poprzedniego;cofnij się;poprzedni pokój
+pokoj:kuchnia | kuchnia;teraz kuchnia;idź do kuchni;przejdź do kuchni;idziemy do kuchni;robimy kuchnię;jestem w kuchni;chcę kuchnię;zaczynamy kuchnię;to teraz kuchnia;przełącz na kuchnię
+pokoj:lazienka | łazienka;teraz łazienka;przechodzimy do łazienki;jesteśmy w łazience;zrób łazienkę
+pokoj:przedpokoj | korytarz;teraz przedpokój;idziemy na korytarz
+pokoj:balkon | taras;teraz balkon;wychodzimy na balkon
+pokoj:elewacja | teraz budynek;budynek z zewnątrz
+szeroki | szerzej;szeroki obiektyw;włącz szeroki obiektyw;oddal;oddal trochę;zrób szerzej;szeroki kąt;ustaw szeroki kąt;pokaż więcej pokoju;żeby było widać cały pokój;pokaż szerzej;daj szerzej
+zwykly | zwykły obiektyw;normalny obiektyw;przybliż;bliżej;przybliż trochę;wróć do zwykłego obiektywu;węziej;włącz normalny obiektyw
+ocen | oceń;oceń kadr;jak jest;jak to wygląda;co poprawić;co mam poprawić;co zmienić;czy jest dobrze;jest dobrze;czy kadr jest dobry;poradź mi;co o tym sądzisz;co myślisz;sprawdź kadr;ile punktów;jaka ocena;czy jest prosto;jak wygląda kadr;podpowiedz mi coś;może być;co byś zmienił;jak mam ustawić;czy tak może być
+rzeczy | co zabrać;co mam zabrać;co schować;co przeszkadza;co tu przeszkadza;czy coś przeszkadza;co usunąć z kadru;co posprzątać;czy jest porządek;co przestawić;co mam przesunąć;czy coś trzeba schować;co dodać;co warto dodać;co psuje kadr
+obchod | szukaj ujęcia;znajdź ujęcie;znajdź najlepszy kadr;poszukaj ujęcia;skanuj pokój;zeskanuj pomieszczenie;pokażę ci pokój;rozejrzyj się;obejrzyj pokój;wybierz najlepsze ujęcie;gdzie mam stanąć;skąd zrobić zdjęcie;znajdź najlepsze miejsce
+wystarczy | wystarczy;to wszystko;już wszystko;pokazałem wszystko;starczy;to tyle
+start | zaczynaj;start;zaczynamy;stoję;jestem gotowy;możemy zaczynać;gotowe;jestem na miejscu;ruszamy;działaj;zacznij
+podglad | włącz podgląd;podgląd;włącz aparat;pokaż podgląd;sam ustawię;sam wybiorę ujęcie;uruchom kamerę
+cicho | cisza;cicho;nie mów;przestań mówić;przestań gadać;zamilknij;bądź cicho;nie gadaj;wyłącz głos;wycisz się;bez gadania
+mow | mów;możesz mówić;mów do mnie;mów dalej;włącz głos;prowadź mnie;podpowiadaj mi
+powiedz | powtórz;co mówiłeś;nie słyszałem;powiedz jeszcze raz;nie zrozumiałem;co powiedziałeś;słucham
+koniec | koniec;zakończ;kończymy;zamknij aparat;wyłącz aparat;koniec zdjęć;koniec na dzisiaj;zakończ sesję;skończ;kończymy na dziś;wyjdź
+pomoc | pomoc;co mogę powiedzieć;jakie są polecenia;co umiesz;co potrafisz;jak cię używać;jakie masz komendy;pomóż mi
+auto1 | włącz automat;rób zdjęcia sam;rób sam;rób automatycznie;niech zdjęcie zrobi się samo;tryb automatyczny;włącz tryb automatyczny
+auto0 | wyłącz automat;nie rób sam;nie rób zdjęć automatycznie;wyłącz tryb automatyczny
+zostalo | ile zostało;co zostało;co jeszcze zostało;czego brakuje;czego jeszcze brakuje;ile jeszcze zdjęć zostało;jakie pomieszczenia zostały;czy mam wszystko;czy mamy już wszystkie zdjęcia;czy to komplet
+stop | stop;poczekaj;czekaj;anuluj;zaczekaj;moment;chwila;jeszcze nie;przerwij;nie rób zdjęcia;poczekaj chwilę;zatrzymaj;czekaj na mnie;nie teraz
+usun | usuń ostatnie zdjęcie;skasuj to zdjęcie;wyrzuć to zdjęcie;usuń je;skasuj ostatnie
+gdzie | które to pomieszczenie;co teraz robimy;co teraz;co mam teraz robić;gdzie jesteśmy;co dalej
+NIC | dzień dobry, proszę wejść dalej, tu mamy salon z oknami na południe;myślę że zdjęcie wyszło całkiem dobrze ale zobaczymy później;kuchnia była remontowana w zeszłym roku;dalej jest sypialnia i mała garderoba;powiedziałem mu że to koniec rozmowy;zaraz skończymy jeszcze tylko łazienka i korytarz;czy może pani przesunąć ten kosz;cisza tu jest wieczorem naprawdę spokojna okolica;mów mi po prostu Michał;jak skończę robić zdjęcia to pojedziemy do biura;tramwaj jeździ co pięć minut;muszę jeszcze raz sprawdzić księgę wieczystą;wystarczy podpisać na ostatniej stronie;proszę poczekać na mnie na dole;ile kosztuje czynsz;salon ma dwadzieścia pięć metrów;w łazience jest nowa pralka;balkon wychodzi na podwórko;zrobimy umowę w przyszłym tygodniu;ładny widok z tego okna;gdzie jest najbliższy przystanek;sąsiedzi są bardzo cisi i mili;to mieszkanie jest po generalnym remoncie;a co z miejscem parkingowym;kupiliśmy to w dwa tysiące dziesiątym roku;chce pan kawy czy herbaty;no nie wiem muszę zapytać żony;w kuchni zostaje lodówka i zmywarka;zadzwonię do pana jutro rano;światło jest dziś słabe

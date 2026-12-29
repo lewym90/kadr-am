@@ -1,0 +1,29 @@
+zdjecie | rób to zdjęcie;no zrób w końcu zdjęcie;proszę cię zrób zdjęcie;klikaj zdjęcie;już jest dobrze rób zdjęcie;to pstryknij
+za5 | zdjęcie ale za pięć sekund;ustaw odliczanie pięć sekund
+za10 | rób za dziesięć sekund
+powtorz | nie wyszło zrób jeszcze raz;zrób to samo jeszcze raz;to ostatnie jeszcze raz
+kolejne | zrobimy tu jeszcze jedno;zrób tu dodatkowe zdjęcie
+dalej | następne proszę;możemy przejść dalej;to dalej;kolejne proszę pomieszczenie;pomiń ten pokój
+wstecz | cofnij o jeden;wróć do tamtego pokoju
+pokoj:kuchnia | zrobimy teraz kuchnię;kuchnia proszę;to będzie kuchnia
+pokoj:gabinet | idę do gabinetu
+pokoj:elewacja | teraz zdjęcia budynku;robimy elewację
+szeroki | nie widać całego pokoju;weź szeroki;pokaż mi szerzej
+zwykly | weź normalny obiektyw;przybliż to
+ocen | jak to teraz jest;oceń mi to;czy to dobry kadr;czy może być;co jeszcze zmienić;dobrze ustawiony;co poprawiamy
+rzeczy | co by tu schować;trzeba coś sprzątnąć;przeszkadza coś;co jest do zabrania;czy coś zawadza w kadrze
+obchod | poszukaj dobrego kadru;gdzie mam postawić statyw;pokażę ci całą kuchnię;szukamy ujęcia
+wystarczy | już ci wszystko pokazałem;starczy już
+start | zaczynajmy już;stoję już na miejscu;to ruszamy
+cicho | nie gadaj tyle;cicho już;wyłącz ten głos
+mow | mów do mnie znowu;włącz podpowiedzi
+powiedz | co mówisz bo nie słyszałem;powiedz mi to jeszcze raz
+koniec | zakończ robienie zdjęć;to koniec na dziś;zamykamy aparat
+pomoc | jakie polecenia znasz;co mam ci mówić
+auto1 | możesz robić zdjęcia sam
+auto0 | wyłącz robienie zdjęć automatycznie
+zostalo | ile nam jeszcze zostało;które pomieszczenia jeszcze zostały;czy mamy już komplet zdjęć;czego jeszcze nie sfotografowałem
+stop | poczekaj no chwilę;czekaj jeszcze;nie rób na razie zdjęcia;zatrzymaj odliczanie
+usun | usuń to ostatnie zdjęcie;wywal to zdjęcie
+gdzie | jaki pokój teraz robimy;co teraz mam zrobić
+NIC | pan z administracji ma klucze do piwnicy;w tej kuchni gotowaliśmy święta;córka mieszka teraz w Krakowie;to okno trochę cieknie jak pada;jeszcze nie wiem kiedy się wyprowadzimy;zdjęcia z poprzedniej agencji były ciemne;poczekam aż pan skończy;proszę uważać na schody;zamknij drzwi bo pies ucieknie;zrób mi herbatę kochanie;gdzie położyłeś moje okulary;jak jest z ogrzewaniem w zimie;daj mi ten kabel;kończy mi się bateria w telefonie;czy balkon jest wspólny;co pan myśli o tej cenie;wróć tu na chwilę Kasiu;następnym razem przyjdę z mężem;ile trwa taka sesja;otwórz okno bo duszno

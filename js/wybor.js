@@ -14,8 +14,8 @@ export function wybierzZdjecia(grupy, { rodzaj = 'mieszkanie', tryb = 'ogloszeni
       for (const z of l) {
         if (moje.includes(z)) continue;
         const tu = Math.max(0, ...moje.map((q) => podobne(z.odcisk, q.odcisk))), obok = Math.max(0, ...juz.filter((q) => !moje.includes(q)).map((q) => podobne(z.odcisk, q.odcisk)));
-        // drugie i trzecie zdjęcie musi się bronić samo; słabe szkodzi bardziej niż brak
-        if (moje.length && (tu >= TO_SAMO || obok >= TO_SAMO || z.pkt < Math.max(55, naj - 20) || z.kadr < Math.max(50, kadr - 35))) continue;
+        // bez odcisku nie wiadomo, czy to nie to samo ujęcie; drugie i trzecie zdjęcie musi się bronić samo; słabe szkodzi bardziej niż brak
+        if (moje.length && (!z.odcisk || moje.some((q) => !q.odcisk) || tu >= TO_SAMO || obok >= TO_SAMO || z.pkt < Math.max(55, naj - 20) || z.kadr < Math.max(50, kadr - 35))) continue;
         const v = z.pkt - 25 * tu - 60 * Math.max(0, obok - TO_SAMO); if (v > rw) { rw = v; r = z; }
       }
       if (!r) break; moje.push(r); if (r.id !== zawsze) juz.push(r);

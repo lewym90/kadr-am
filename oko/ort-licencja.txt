@@ -1,3 +1,9 @@
 onnxruntime-web 1.31.1: Copyright (c) Microsoft Corporation, licencja MIT.
 Model oceny kadru powstał przez douczenie sieci DINOv2 ViT-S/14 (Meta, Apache License 2.0, zmieniona) oraz TinyCLIP ViT-8M/16 (Microsoft, licencja MIT).
 Dane do nauki: panoramy Poly Haven (CC0) i zdjęcia z Open Images (CC BY 2.0).
+
+
+----
+oko/rzeczy.onnx: D-FINE-S (Objects365), Peterande/D-FINE, wagi ustc-community/dfine-small-obj365, licencja Apache-2.0. Zmiany: eksport do ONNX, wejście 512x384, wagi fp16.
+Pelny tekst licencji: https://www.apache.org/licenses/LICENSE-2.0
+oko/glowy.json: wlasne glowy uczone na zdjeciach Open Images (CC BY 2.0, zrodla-zdjec.txt) i panoramach Poly Haven (CC0).

@@ -1,0 +1,29 @@
+zdjecie | pstryknij mi tu zdjęcie;dajesz zdjęcie;możesz pstrykać;zrób no to zdjęcie;teraz cyknij;strzel mi tu fotkę;proszę o zdjęcie;dobra jest rób zdjęcie;chcę zdjęcie
+za5 | zrób fotkę za pięć sekund;poczekaj pięć sekund i cyknij
+za10 | daj mi dziesięć sekund i zrób zdjęcie;zdjęcie za jakieś dziesięć sekund
+powtorz | jeszcze raz poproszę;to zdjęcie jeszcze raz;zrób je jeszcze raz;spróbujmy jeszcze raz;musimy powtórzyć
+kolejne | przydałoby się jeszcze jedno zdjęcie;zrób jeszcze jedną fotkę;chcę tu zrobić drugie zdjęcie
+dalej | to następne pomieszczenie;chodźmy do kolejnego pokoju;ten pokój pomijamy;tego nie robimy idziemy dalej;następny proszę
+wstecz | wróć się;cofnijmy się do poprzedniego pomieszczenia
+pokoj:kuchnia | a teraz do kuchni;zmień na kuchnię;kuchnię teraz zrobimy;będę robił kuchnię
+pokoj:lazienka | chcę teraz zrobić łazienkę;wchodzę do łazienki;następna będzie łazienka
+pokoj:balkon | wychodzę na balkon;zróbmy teraz taras
+szeroki | weź szerzej;potrzebuję szerszego kadru;za wąsko;nie mieści się;chcę więcej pokoju w kadrze
+zwykly | za szeroko;trochę bliżej poproszę;wróć na zwykły obiektyw
+ocen | i co teraz;teraz dobrze;jak ci się podoba;czy tak zostawić;jest w porządku;podoba ci się;co jest nie tak;sprawdź czy jest dobrze;a teraz;lepiej;czy dobrze stoi;daj mi jakąś radę
+rzeczy | czy muszę coś schować;coś tu trzeba zabrać;widzisz jakieś śmieci;co mi tu bałagani;czy jest coś do schowania;co wynieść z pokoju
+obchod | wybierz za mnie miejsce;poszukaj mi najlepszego miejsca;w którym miejscu mam stanąć;pokaż mi gdzie stanąć;znajdźmy dobre ujęcie
+wystarczy | tyle wystarczy;no i to wszystko;pokazałem już całość
+start | już możesz zaczynać;zaczynamy robotę;no to start;okej jestem gotowy
+cicho | możesz być cicho;już nic nie mów;przestań w końcu gadać;zamknij się;nie komentuj
+mow | odezwij się;możesz znowu mówić
+powiedz | możesz powtórzyć co mówiłeś;nie słyszałem co powiedziałeś;co takiego;jeszcze raz co mówiłeś
+koniec | no to kończymy;na dziś wystarczy zdjęć;wszystko zrobione kończymy;to na tyle;zamykamy;skończyłem robić zdjęcia
+pomoc | co mogę ci powiedzieć;pokaż polecenia;co ty potrafisz;jakie są możliwości
+auto1 | sam decyduj kiedy zrobić zdjęcie;włącz automatyczne zdjęcia
+auto0 | nie rób już zdjęć sam
+zostalo | jakich zdjęć jeszcze nie mam;co jeszcze mamy do zrobienia;czy o czymś zapomniałem;ile jeszcze pokoi;czy coś pominąłem;zrobiliśmy już wszystko
+stop | jeszcze chwilka;nie jestem gotowy;zaczekaj moment;wstrzymaj się;nie rób zdjęcia jeszcze
+usun | skasuj poprzednie zdjęcie;to zdjęcie usuń;to do kosza
+gdzie | gdzie teraz idziemy;jaki pokój teraz
+NIC | wczoraj oglądałem podobne mieszkanie na Ruczaju;agent mówił że właściciel się wyprowadza;okna były wymieniane pięć lat temu;proszę mi przysłać umowę mailem;szukam czegoś z dwoma sypialniami;na dole jest sklep i apteka;ta szafa zostaje w cenie mieszkania;tu była ściana ale ją wyburzyliśmy;teraz tylko poprawię włosy;zaraz przyjdzie mój mąż;ile pan bierze prowizji;światło zapala się samo na klatce;w zeszłym tygodniu była tu inna agencja;trzy pokoje z kuchnią i balkonem;nie nie to nie ten klucz;dobrze to ja poczekam w aucie;jutro robimy zdjęcia domu pod Wieliczką;widok jest ładny ale hałas z ulicy;może pan usiądzie na chwilę;zrobię panu kawę

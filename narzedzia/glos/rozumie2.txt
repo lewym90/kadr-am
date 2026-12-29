@@ -1,0 +1,32 @@
+zdjecie | no dobra to teraz zrób zdjęcie;możesz już zrobić to zdjęcie;poproszę o zdjęcie;to rób tę fotkę;weź pstryknij fotkę;chciałbym zrobić zdjęcie;zrób proszę zdjęcie;zdjęcie proszę;okej rób;cyknij to zdjęcie;zrobimy zdjęcie;dobra strzelaj
+za5 | odczekaj pięć sekund i zrób zdjęcie;zrób mi zdjęcie za pięć sekund;fotka za pięć sekund;ustaw samowyzwalacz
+za3 | zrób zdjęcie za trzy sekundy;zdjęcie za trzy sekundy;poczekaj trzy sekundy i zrób zdjęcie
+za15 | rób zdjęcie za piętnaście sekund
+powtorz | możesz powtórzyć zdjęcie;zrób to jeszcze raz proszę;poprawmy to zdjęcie;powtórz ostatnie zdjęcie;zróbmy jeszcze raz to zdjęcie
+kolejne | chcę jeszcze jedno zdjęcie;dorzuć jeszcze jedno;zrób tutaj drugie zdjęcie;zróbmy jeszcze jedno ujęcie
+dalej | dobra idziemy dalej;możemy iść dalej;jedziemy dalej;przechodzimy dalej;przejdźmy do następnego pokoju;dawaj następny pokój;pomińmy to;lecimy z następnym
+wstecz | wróćmy do poprzedniego;cofnij do poprzedniego pokoju;chcę wrócić
+pokoj:sypialnia | teraz robimy sypialnię;chodźmy do sypialni;to sypialnia;jestem już w sypialni;przejdźmy do sypialni
+pokoj:salon | zaczynamy od salonu;wróć do salonu;teraz salon;salon poproszę
+pokoj:ogrod | idziemy do ogrodu;teraz zrób ogród
+pokoj:garderoba | przejdź do garderoby
+szeroki | możesz pokazać szerzej;weź szerszy kadr;chcę szerszy obiektyw;daj trochę szerzej;włącz obiektyw szerokokątny
+zwykly | daj bliżej;włącz zwykły;przełącz na normalny obiektyw;chcę bliżej
+ocen | i jak to teraz wygląda;powiedz mi czy jest dobrze;no i jak;dobrze jest;czy teraz jest lepiej;co mogę poprawić;co byś poprawił w tym kadrze;jak oceniasz ten kadr;czy telefon stoi prosto;powiedz co poprawić;jest okej
+rzeczy | co powinienem schować;powiedz co zabrać;czy jest tu coś do sprzątnięcia;czy coś psuje zdjęcie;co muszę posprzątać;co jeszcze zabrać;czy widzisz coś niepotrzebnego
+obchod | pomóż mi znaleźć ujęcie;gdzie najlepiej stanąć;znajdź mi najlepsze miejsce;gdzie postawić telefon;poszukajmy ujęcia;wybierz mi najlepszy kadr;skąd najlepiej zrobić zdjęcie
+wystarczy | tyle wystarczy;dobra wystarczy;pokazałem ci wszystko;to by było wszystko
+start | dobra zaczynamy;no to zaczynamy;jestem już gotowy;możesz zaczynać;okej gotowe;zaczynajmy
+podglad | pokaż mi obraz z aparatu;chcę sam ustawić kadr;włącz kamerę
+cicho | możesz przestać mówić;przestań już gadać;proszę o ciszę;nic nie mów;daj spokój z tym gadaniem;nie odzywaj się
+mow | możesz już mówić;zacznij mówić;włącz z powrotem głos
+powiedz | co ty powiedziałeś;możesz to powtórzyć;nie słyszę;słucham co mówiłeś;powtórz mi to
+koniec | dobra kończymy;to już koniec;skończyliśmy;zamknij kamerę;na dzisiaj koniec;kończę zdjęcia;możesz się wyłączyć
+pomoc | jakie znasz polecenia;przypomnij mi polecenia;co mogę do ciebie mówić;jak mam do ciebie mówić
+auto1 | rób zdjęcia automatycznie;sam rób zdjęcia;niech się robi samo
+auto0 | wyłącz automatyczne zdjęcia;przestań robić zdjęcia sam
+zostalo | co jeszcze muszę zrobić;ile pokoi zostało;czego mi jeszcze brakuje;co nam jeszcze zostało;czy to już wszystkie pomieszczenia;mamy już wszystko;ile zdjęć zostało;czego nie zrobiłem;które pokoje zostały
+stop | poczekaj jeszcze chwilę;zaczekaj na mnie;nie rób jeszcze;daj mi chwilę;jeszcze moment;stój;nie jeszcze nie teraz;zatrzymaj to
+usun | usuń to zdjęcie;wyrzuć ostatnie zdjęcie;usuń poprzednie
+gdzie | jakie teraz pomieszczenie;co mam robić;jaki teraz pokój;co robimy dalej
+NIC | wie pan co to mieszkanie jest naprawdę ciche;a zdjęcia będą gotowe na jutro;proszę zostawić klucze na stole;dobrze że pan przyszedł wcześniej;okna wychodzą na północ i na zachód;nie wiem czy zdążymy przed szesnastą;drugi pokój wynajmuje student;zaraz wracam tylko zamknę samochód;mamy jeszcze jedną umowę do podpisania;tutaj był kiedyś balkon ale go zabudowali;pies jest u sąsiadki na dole;cena jest do negocjacji ale niewiele;moment dzwoni mi telefon halo słucham;następny klient jest o piętnastej;schowaj te buty do szafy kochanie;trzeba tu trochę posprzątać przed przyjściem ludzi;łazienka po remoncie w dwudziestym drugim;ile państwo chcą za to mieszkanie;w sypialni zmieści się duże łóżko;to był ładny dom z ogrodem;dzieci zostały u babci;kuchnię zostawiamy w cenie;no i wtedy on powiedział że nie przyjdzie;światło w korytarzu nie działa;czynsz to około siedemset złotych

@@ -2,8 +2,9 @@
 import * as ort from '../oko/ort.mjs';
 const adres = (p) => new URL(`../oko/${p}`, import.meta.url).href, CZESCI = 3;
 let sesja = null;
-// Model ma w środku opis obrazu („odcisk”). Dopisek na końcu pliku ONNX każe go też oddać: protobuf dokleja go do listy wyjść.
-const ODCISK = '/d/Div_output_0', DOPISEK = (() => { const n = new TextEncoder().encode(ODCISK), v = [0x0a, n.length, ...n], g = [0x62, v.length, ...v]; return Uint8Array.from([0x3a, g.length, ...g]); })();
+// Model ma w środku opis obrazu („odcisk”) i cechy drugiego modelu. Dopisek na końcu pliku ONNX każe je też oddać: protobuf dokleja go do listy wyjść.
+const ODCISK = '/d/Div_output_0', CLIP = '/c/Div_output_0', DOPISEK = Uint8Array.from([ODCISK, CLIP].flatMap((t) => { const n = new TextEncoder().encode(t), v = [0x0a, n.length, ...n], g = [0x62, v.length, ...v]; return [0x3a, g.length, ...g]; }));
+let glowy = null, rzeczy = null;
 const pobierz = async (p) => { const r = await fetch(adres(p)); if (!r.ok) throw new Error(`Brak pliku ${p}`); return r; };
 async function wczytaj() {
   const kaw = []; let n = 0;
@@ -15,16 +16,28 @@ async function wczytaj() {
   const m = new Uint8Array(n + DOPISEK.length); let o = 0; for (const u of kaw) { m.set(u, o); o += u.length; } kaw.length = 0; m.set(DOPISEK, o);
   ort.env.wasm.numThreads = 1; ort.env.logLevel = 'error'; ort.env.wasm.wasmBinary = await (await pobierz('ort.wasm')).arrayBuffer();
   sesja = await ort.InferenceSession.create(m, { executionProviders: ['wasm'] });
+  const g = await (await pobierz('glowy.json')).json(); glowy = {};
+  for (const k of ['zew', 'wc', 'loz']) { const s = atob(g[k].b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); glowy[k] = { c: g[k].c, w: new Float32Array(u.buffer) }; }
+}
+const glowa = (k, r) => { const { w, c } = glowy[k], a = r[ODCISK].data, b = r[CLIP].data; let s = c; for (let i = 0; i < a.length; i++) s += w[i] * a[i]; for (let i = 0; i < b.length; i++) s += w[a.length + i] * b[i]; return s; };
+// wykrywanie przedmiotów (D-FINE-S, 365 klas) w tym samym wątku, żeby dwa modele nie biły się o procesor; wczytuje się osobno, po ocenie kadru
+async function znajdz(d) {
+  rzeczy ??= await ort.InferenceSession.create(new Uint8Array(await (await pobierz('rzeczy.onnx')).arrayBuffer()), { executionProviders: ['wasm'] });
+  if (!d) return true; const W = 512, H = 384, N = W * H, x = new Float32Array(3 * N); for (let p = 0, i = 0; p < N; p++, i += 4) { x[p] = d[i] / 255; x[p + N] = d[i + 1] / 255; x[p + 2 * N] = d[i + 2] / 255; }
+  const { v, c, b } = await rzeczy.run({ x: new ort.Tensor('float32', x, [1, 3, H, W]) }), w = [];
+  for (let i = 0; i < v.data.length; i++) if (v.data[i] > 0.35) { const [q, r, s, t] = b.data.subarray(i * 4, i * 4 + 4); w.push({ k: Number(c.data[i]), p: v.data[i], x: q - s / 2, y: r - t / 2, w: s, h: t }); }
+  return w;
 }
 self.onmessage = async ({ data: { nr, typ, obrazy } }) => {
   try {
     if (typ === 'wczytaj') { await wczytaj(); self.postMessage({ nr, w: true }); return; }
-    const w = [], N = 224 * 224;
+    if (typ === 'rzeczy') { self.postMessage({ nr, w: await znajdz(obrazy?.[0]) }); return; }
+    const w = [], N = 224 * 224, zew = typ.endsWith('-zew');
     for (const d of obrazy) {
       const x = new Float32Array(3 * N);
       for (let p = 0, i = 0; p < N; p++, i += 4) { x[p] = d[i] / 255; x[p + N] = d[i + 1] / 255; x[p + 2 * N] = d[i + 2] / 255; }
-      const r = await sesja.run({ x: new ort.Tensor('float32', x, [1, 3, 224, 224]) }), y = r.y.data[0];
-      w.push(typ === 'odcisk' ? { y, odcisk: Int8Array.from(r[ODCISK].data, (v) => Math.max(-127, Math.min(127, Math.round(v * 16)))) } : y);
+      const r = await sesja.run({ x: new ort.Tensor('float32', x, [1, 3, 224, 224]) }), y = typ === 'wc' || typ === 'loz' ? glowa(typ, r) : zew ? glowa('zew', r) : r.y.data[0];
+      w.push(typ.startsWith('odcisk') ? { y, odcisk: Int8Array.from(r[ODCISK].data, (v) => Math.max(-127, Math.min(127, Math.round(v * 16)))) } : y);
     }
     self.postMessage({ nr, w });
   } catch (e) { self.postMessage({ nr, blad: e.message || String(e) }); }

@@ -50,9 +50,9 @@ export function pochylenie(piony, W, H, ob = 1) {
 
 const lin = (v, zle, dobrze) => Math.max(0, Math.min(1, (v - zle) / (dobrze - zle)));
 // ocena gotowego zdjęcia 0–100 z rozbiciem i radami od najważniejszej
-export function ocen(m, { wykryte = [], wnetrze = true, ob = 1, W = 4, H = 3, wysokosc = 0 } = {}) {
+export function ocen(m, { wykryte = [], porzadek = null, wnetrze = true, ob = 1, W = 4, H = 3, wysokosc = 0 } = {}) {
   const poch = Math.abs(pochylenie(m.piony, W, H, ob)), obr = Math.abs(m.obrot);
-  const balagan = wykryte.filter((x) => x.schowaj), ludzie = wykryte.some((x) => x.co === 'person');
+  const balagan = [...new Map(wykryte.filter((x) => x.schowaj && x.co !== 'person').map((x) => [x.nazwa, x])).values()], ludzie = wykryte.some((x) => x.co === 'person');
   const cz = {
     'Światło': lin(m.jasnosc, 45, 105) * (m.jasnosc > 215 ? lin(m.jasnosc, 250, 215) : 1),
     'Okna i jasne miejsca': lin(m.biale, wnetrze ? 0.16 : 0.2, 0.025),
@@ -69,7 +69,7 @@ export function ocen(m, { wykryte = [], wnetrze = true, ob = 1, W = 4, H = 3, wy
   if (cz['Ostrość'] < 0.45) rady.push([0.9, 'Zdjęcie wygląda na nieostre. Powtórz, opierając łokcie o tułów albo telefon o statyw.']);
   if (cz['Światło'] < 0.5 && m.jasnosc < 150) rady.push([0.8, wnetrze ? 'Jest ciemno. Zapal wszystkie lampy i odsłoń okna.' : 'Jest ciemno. Wróć przy lepszym świetle.']);
   if (cz['Okna i jasne miejsca'] < 0.5) rady.push([0.7, wnetrze ? 'Okna są przepalone na biało. Stań tak, żeby okno było z boku kadru, albo zrób to ujęcie zwykłym Aparatem.' : 'Niebo jest przepalone. Stań tak, żeby mieć słońce za plecami.']);
-  if (balagan.length) rady.push([0.6, `Schowaj: ${[...new Set(balagan.map((x) => x.nazwa))].join(', ')}.`]);
+  if (porzadek) porzadek.forEach((t, i) => rady.push([0.6 - i / 100, t])); else if (balagan.length) rady.push([0.6, `Schowaj: ${balagan.map((x) => x.nazwa).join(', ')}.`]);
   if (poch > 8) rady.push([0.5, 'Aparat był mocno pochylony. Ściany wyprostowałem, ale zdjęcie straciło brzegi.']);
   if (wysokosc && wysokosc < 1500) rady.push([0.85, 'Plik jest mały. Przy wgrywaniu wybierz rozmiar „Rzeczywisty”.']);
   rady.sort((a, b) => b[0] - a[0]);
@@ -78,7 +78,7 @@ export function ocen(m, { wykryte = [], wnetrze = true, ob = 1, W = 4, H = 3, wy
 
 // Trener na żywo: jedna, najważniejsza podpowiedź. { t: tekst, ok: można robić, st: waga }
 export function trener(s) {
-  const { m, czujnik, wykryte = [], ob = 1, wnetrze = true, ruch = 0, wys = null } = s;
+  const { m, czujnik, wykryte = [], ludzie = '', sprawdzam = false, porzadek = null, ob = 1, wnetrze = true, ruch = 0, wys = null } = s;
   if (czujnik ? !czujnik.poziomo : m.pionowe) return { t: 'Obróć telefon na bok', co: 'obrot' };
   const zObrazu = !czujnik && m.pewne;
   const roll = czujnik ? czujnik.roll : zObrazu ? -m.obrot : 0;
@@ -87,13 +87,14 @@ export function trener(s) {
   if (Math.abs(roll) > (czujnik ? 1 : 1.5)) return { t: roll > 0 ? '↻ Przechyl telefon w prawo' : '↺ Przechyl telefon w lewo', co: 'poziom', roll, pitch };
   if (wys === 'wysoko') return { t: '⇩ Trzymaj telefon niżej', co: 'wysokosc', roll, pitch };
   if (wys === 'nisko') return { t: '⇧ Trzymaj telefon wyżej', co: 'wysokosc', roll, pitch };
-  if (wykryte.some((x) => x.co === 'person')) return { t: 'Ktoś jest w kadrze albo w lustrze', co: 'ludzie', roll, pitch };
+  if (wykryte.some((x) => x.co === 'person')) return { t: ludzie || 'Ktoś jest w kadrze albo w lustrze', co: 'ludzie', roll, pitch };
   if (m.jasnosc < 55) return { t: wnetrze ? 'Za ciemno, zapal wszystkie lampy' : 'Za ciemno na dobre zdjęcie', co: 'ciemno', roll, pitch };
   const rzeczy = [...new Set(wykryte.filter((x) => x.schowaj).map((x) => x.nazwa))];
-  const uwaga = rzeczy.length ? `Schowaj: ${rzeczy.slice(0, 3).join(', ')}`
+  const uwaga = porzadek?.length ? porzadek[0] : rzeczy.length ? `Schowaj: ${rzeczy.slice(0, 3).join(', ')}`
     : m.biale > 0.1 ? (wnetrze ? (m.bialeX < 0.4 ? 'Okno wypala lewą stronę, obróć się lekko w prawo' : m.bialeX > 0.6 ? 'Okno wypala prawą stronę, obróć się lekko w lewo' : 'Okno wypala środek, stań do niego bokiem') : 'Niebo jest przepalone, ustaw się tyłem do słońca') : '';
   if (ruch > 7) return { t: 'Trzymaj nieruchomo', co: 'ruch', roll, pitch };
   if (uwaga) return { t: uwaga, co: 'uwaga', roll, pitch, mozna: true };
+  if (sprawdzam) return { t: 'Chwila, oglądam kadr', co: 'sprawdzam', roll, pitch, mozna: true };
   return { t: 'Świetnie, nie ruszaj się', co: 'ok', ok: true, mozna: true, roll, pitch };
 }
 

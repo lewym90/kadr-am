@@ -1,8 +1,8 @@
 // Asystent głosowy: mówi głosem iPhone'a i słucha poleceń modelem, który działa w telefonie. Dźwięk nigdzie nie wychodzi i nie jest zapisywany.
-import POLECENIA from '../glos/polecenia.js';
+import { rozumie, prawie } from './rozumie.js';
 const adres = (p) => new URL(`../glos/${p}`, import.meta.url).href;
 // → stan: 'brak' | 'laduje' | 'slucha' | 'bez mikrofonu' | 'bez modelu'
-export const asystent = { stan: 'brak', mowi: false, slysze: '', naPolecenie: null, naStan: null };
+export const asystent = { stan: 'brak', mowi: false, slysze: '', naPolecenie: null, naNiezrozumiale: null, naStan: null };
 const zmien = (s) => { asystent.stan = s; asystent.naStan?.(); };
 let ctx = null, tor = null, wezel = null, model = null, rozpoznawacz = null, nr = 0;
 
@@ -33,8 +33,6 @@ export function sygnal(hz = 880, ms = 120) { // krótki dźwięk zamiast słów
 
 // ---------- słuchanie ----------
 let gluchyDo = 0;
-const POCZATKI = new Set(['kadr', 'dobra', 'no', 'okej', 'to', 'proszę']);
-export function coToZnaczy(tekst) { const w = tekst.trim().split(/\s+/); if (POLECENIA[w.join(' ')]) return POLECENIA[w.join(' ')]; while (w.length && POCZATKI.has(w[0])) w.shift(); return POLECENIA[w.join(' ')] || null; }
 // wołane prosto z dotknięcia: iPhone tylko wtedy pozwala włączyć dźwięk
 export function odblokuj() {
   try { ctx ??= new (window.AudioContext || window.webkitAudioContext)(); ctx.resume?.(); } catch { ctx = null; }
@@ -51,7 +49,7 @@ export async function sluchaj() {
   tor = s.getAudioTracks()[0]; tor.onended = () => { if (moj === nr && !document.hidden) wznow(); };
   try {
     ctx ??= new (window.AudioContext || window.webkitAudioContext)(); await ctx.resume?.();
-    if (!model) { await skrypt(); model = await Promise.race([window.Vosk.createModel(adres('kadr-pl-1.tar.gz'), -1), new Promise((_, zle) => setTimeout(() => zle(new Error('Model mowy się nie wczytał.')), 90000))]); }
+    if (!model) { await skrypt(); model = await Promise.race([window.Vosk.createModel(adres('kadr-pl-2.tar.gz'), -1), new Promise((_, zle) => setTimeout(() => zle(new Error('Model mowy się nie wczytał.')), 90000))]); }
     if (moj !== nr) return false;
     rozpoznawacz = new model.KaldiRecognizer(ctx.sampleRate); rozpoznawacz.setWords(true);
     rozpoznawacz.on('result', ({ result }) => { if (moj === nr) uslyszane(result); });
@@ -67,9 +65,13 @@ async function podlacz(s) {
   else { const p = ctx.createScriptProcessor(4096, 1, 1); p.onaudioprocess = (e) => daj(new Float32Array(e.inputBuffer.getChannelData(0))); wezel = [zr, p]; }
   wezel[0].connect(wezel[1]); wezel[1].connect(ctx.destination); // bez wyjścia Safari nie uruchamia węzła; sam nic nie gra
 }
+// na ekranie widać, co zrozumiał, a nie surowy zapis dźwięku
+const NAZWA = { zdjecie: 'zrób zdjęcie', powtorz: 'jeszcze raz', kolejne: 'jeszcze jedno zdjęcie', dalej: 'dalej', wstecz: 'wróć', szeroki: 'szerzej', zwykly: 'bliżej', ocen: 'oceń kadr', rzeczy: 'co zabrać', obchod: 'szukaj ujęcia', wystarczy: 'wystarczy', start: 'zaczynaj', podglad: 'włącz podgląd', cicho: 'cisza', mow: 'mów', powiedz: 'powtórz', pomoc: 'pomoc', auto1: 'rób sam', auto0: 'nie rób sam', zostalo: 'czego brakuje', stop: 'poczekaj', usun: 'usuń ostatnie', gdzie: 'co teraz', tak: 'tak' };
+// polecenia, których pomyłkowe wykonanie boli, wymagają większej pewności
+const PROG = { zdjecie: 0.35, za: 0.35, koniec: 0.6, usun: 0.5, tak: 0.6 };
 function uslyszane({ text, result = [] }) {
-  if (!text || text === '[unk]') return; const p = coToZnaczy(text), pewnosc = Math.min(1, ...result.map((q) => q.conf));
-  if (!p || pewnosc < 0.6) return; asystent.slysze = text; asystent.naStan?.(); asystent.naPolecenie?.(p, text);
+  const t = (text || '').replace(/\[unk\]/g, ' ').replace(/\s+/g, ' ').trim(); if (!t) return; const p = rozumie(t), pewnosc = Math.min(1, ...result.filter((q) => q.word !== '[unk]').map((q) => q.conf));
+  if (!p) { if (pewnosc > 0.4 && prawie(t)) asystent.naNiezrozumiale?.(t); return; } if (pewnosc < (PROG[p.co] ?? 0.22)) return; asystent.slysze = NAZWA[p.co] || t; asystent.naStan?.(); asystent.naPolecenie?.(p, t);
 }
 function odlacz() { try { wezel?.forEach((w) => w.disconnect()); if (wezel?.[1].port) wezel[1].port.onmessage = null; } catch { /* już odłączony */ } wezel = null; if (tor) tor.onended = null; tor?.stop(); tor = null; try { rozpoznawacz?.remove(); } catch { /* wątek już nie żyje */ } rozpoznawacz = null; }
 const wznow = () => { odlacz(); return sluchaj(); };
