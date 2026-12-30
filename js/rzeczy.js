@@ -3,7 +3,7 @@ import * as OKO from './oko.js';
 let stan = 'brak'; export const gotowe = () => stan === 'gotowe';
 export async function wczytaj() { if (stan !== 'brak') return stan === 'gotowe'; stan = 'laduje'; try { await OKO.zapytaj('rzeczy'); stan = 'gotowe'; } catch (e) { console.warn('rzeczy', e); stan = 'brak'; } return stan === 'gotowe'; }
 const zbior = (...a) => new Set(a);
-const K = { osoba: 1, tv: 38, obraz: 17, lustro: 80, grzejnik: 176, recznik: 70, sedes: 154, lozko: 76, };
+const K = { osoba: 1, tv: 38, obraz: 17, lustro: 80, grzejnik: 176, recznik: 70, sedes: 154, lozko: 76, lodowka: 134, kabel: 1001, magnes: 1002 };
 // [numery, nazwa na ekranie, co zabrać, próg pewności, waga, gdzie to nie przeszkadza]
 export const RZECZY = [
   [zbior(2, 4, 23, 30, 46, 52, 58, 149), 'buty', 'buty', 0.45, 9, 'garderoba'],
@@ -37,6 +37,12 @@ export function zasady(l, typ, { klapa = null, lozko = null, ekrany = [] } = {})
   for (const [k, nazwa, zabierz, p, waga, wolno = ''] of [...RZECZY, ...(zew ? POZA : [])]) {
     if (wolno.split(' ').includes(typ) || (typ === 'garaz' && nazwa === 'samochód')) continue;
     for (const q of jest(k, p)) { if (Math.max(q.w, q.h) < 0.018 || obrazy.some((o) => pokrycie(q, o) > 0.8) || (nazwa === 'samochód' && pole(q) < 0.02)) continue; daj(q, { co: nazwa, nazwa, ...(['samochód', 'motocykl'].includes(nazwa) ? { rada: `Poczekaj, aż ${nazwa} odjedzie, albo stań tak, żeby go nie było widać` } : { zabierz }), waga: waga + Math.min(3, pole(q) * 60) }); }
+  }
+  if (!zew) {
+    const kable = []; for (const q of jest(K.kabel, KABEL).sort((a, b) => b.p - a.p)) if (!kable.some((r) => iou(q, r) > 0.2 || pokrycie(q, r) > 0.5) && !obrazy.some((o) => pokrycie(q, o) > 0.8)) kable.push(q);
+    for (const q of kable.slice(0, 3)) daj(q, { co: 'kable', nazwa: 'kable', rada: 'Schowaj kable', waga: 8 });
+    // jedna plamka na lodówce to może być logo, dlatego muszą być przynajmniej dwie małe rzeczy na jej drzwiach
+    for (const g of jest(K.lodowka, 0.5)) { const m = jest(K.magnes, MAGNES).filter((q) => wSrodku(q, g) && q.w < g.w * 0.5 && q.h < g.h * 0.35), osobne = m.filter((q, i) => !m.slice(0, i).some((r) => iou(q, r) > 0.4)); if (osobne.length > 1) daj(g, { co: 'magnesy', nazwa: 'magnesy', rada: 'Zdejmij wszystko z drzwi lodówki', waga: 8 }); }
   }
   const reczniki = jest(K.recznik), grz = jest(K.grzejnik, 0.35);
   if (!zew) for (const q of reczniki) {
@@ -72,7 +78,7 @@ async function szukaj(c, x = 0, y = 0, b = 1, h = 1) {
   const g = pl.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(c, x * c.width, y * c.height, b * c.width, h * c.height, 0, 0, 512, 384);
   return (await OKO.zapytaj('rzeczy', [g.getImageData(0, 0, 512, 384).data])).map((q) => ({ ...q, x: x + q.x * b, y: y + q.y * h, w: q.w * b, h: q.h * h }));
 }
-const iou = (a, b) => { const c = pokrycie(a, b) * pole(a); return c / (pole(a) + pole(b) - c); };
+const KABEL = 0.924, MAGNES = 0.88, iou = (a, b) => { const c = pokrycie(a, b) * pole(a); return c / (pole(a) + pole(b) - c); };
 const KLAPA = 0.4, ROZSCIELONE = 0.9; // progi z testu: ponad 95% wskazań trafnych
 // świecący ekran jest naraz jasny i kolorowy; zgaszony odbija pokój i jest ciemny albo szary
 const pr = document.createElement('canvas'); pr.width = 64; pr.height = 48;
@@ -86,7 +92,7 @@ const wycinek = (c, q, m) => { const x = Math.max(0, q.x - q.w * m), y = Math.ma
 export async function obejrzyj(c, typ = '', dokladnie = false) {
   let l = await szukaj(c);
   if (dokladnie) for (const x of [0, 0.4]) for (const q of await szukaj(c, x, 0.2, 0.6, 0.6 + 0.2)) { // brzegi wycinka tną przedmioty, więc takie pomijamy
-    if ((x && q.x < x + 0.01) || (!x && q.x + q.w > 0.59) || q.y < 0.21) continue; const s = l.find((r) => iou(r, q) > 0.45 || (r.k === q.k && pokrycie(q, r) > 0.7)); if (!s) l.push(q); else if (q.p > s.p + 0.1) Object.assign(s, { k: q.k, p: q.p });
+    if ((x && q.x < x + 0.01) || (!x && q.x + q.w > 0.59) || q.y < 0.21) continue; const s = l.find((r) => ((r.k < 1000 && q.k < 1000) || r.k === q.k) && iou(r, q) > 0.45 || (r.k === q.k && pokrycie(q, r) > 0.7)); if (!s) l.push(q); else if (q.p > s.p + 0.1) Object.assign(s, { k: q.k, p: q.p });
   }
   const stanem = {}, sedes = l.filter((q) => q.k === K.sedes && q.p > 0.6 && pole(q) > 0.008).sort((a, b) => pole(b) - pole(a))[0], loz = l.filter((q) => q.k === K.lozko && q.p > 0.6 && pole(q) > 0.05).sort((a, b) => pole(b) - pole(a))[0];
   // człowiek w pokoju sięga poniżej linii wzroku; „człowiek” w całości powyżej niej, poza lustrem, to ekran albo plakat
