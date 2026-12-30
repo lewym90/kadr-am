@@ -10,6 +10,7 @@ def przytnij(a,sr):
     e=np.convolve(np.abs(a),np.ones(480)/480,'same');k=np.where(e>max(.006,e.max()*.03))[0];return a[max(0,k[0]-int(.02*sr)):k[-1]+int(.06*sr)] if len(k) else a
 L=json.load(open('kl/log.json')) if os.path.exists('kl/log.json') else {}
 for i,(k,t) in enumerate(K):
+    if len(n(t).split())==1:continue # slowka.py
     if k in L and L[k][0]>=.99 or k in L and L[k][2]>=4:continue
     c=re.sub('[„”]','',t).strip();c=c if c[-1] in '.?!,:' else c+'.';c=re.sub('[,:]$','.',c);c=c[0].upper()+c[1:]
     naj=L.get(k,[-1,0,0]);f='kl/'+hashlib.md5(k.encode()).hexdigest()[:12]+'.npy'

@@ -12999,3 +12999,5 @@ zphillips — https://www.flickr.com/photos/zphillips/7976736070
 陳 好酸 — https://www.flickr.com/photos/dennis_hsuan/5664592515
 陳 好酸 — https://www.flickr.com/photos/dennis_hsuan/5669367118
 陳 好酸 — https://www.flickr.com/photos/dennis_hsuan/6706935383
+
+Rozpoznawanie kabli i magnesów: etykiety LVIS (CC BY 4.0) i Visual Genome (CC BY 4.0), zdjęcia ze zbioru COCO (Flickr). Zdjęcia nie są częścią aplikacji.
