@@ -47,7 +47,7 @@ export async function sluchaj() {
   tor = s.getAudioTracks()[0]; tor.onended = () => { if (moj === nr && !document.hidden) wznow(); };
   try {
     ctx ??= new (window.AudioContext || window.webkitAudioContext)(); await ctx.resume?.();
-    if (!model) { await skrypt(); model = await Promise.race([window.Vosk.createModel(adres('kadr-pl-3.tar.gz'), -1), new Promise((_, zle) => setTimeout(() => zle(new Error('Model mowy się nie wczytał.')), 90000))]); }
+    if (!model) { await skrypt(); model = await Promise.race([window.Vosk.createModel(adres('kadr-pl-4.tar.gz'), -1), new Promise((_, zle) => setTimeout(() => zle(new Error('Model mowy się nie wczytał.')), 90000))]); }
     if (moj !== nr) return false;
     rozpoznawacz = new model.KaldiRecognizer(ctx.sampleRate); rozpoznawacz.setWords(true);
     rozpoznawacz.on('partialresult', ({ result }) => { if (moj === nr && /[a-ząćęłńóśźż]/i.test((result?.partial || '').replace(/\[unk\]/g, ''))) slychacT = performance.now(); });
@@ -65,7 +65,7 @@ async function podlacz(s) {
   wezel[0].connect(wezel[1]); wezel[1].connect(ctx.destination); // bez wyjścia Safari nie uruchamia węzła; sam nic nie gra
 }
 // na ekranie widać, co zrozumiał, a nie surowy zapis dźwięku
-const NAZWA = { zdjecie: 'zrób zdjęcie', powtorz: 'jeszcze raz', kolejne: 'jeszcze jedno zdjęcie', dalej: 'dalej', wstecz: 'wróć', szeroki: 'szerzej', zwykly: 'bliżej', ocen: 'oceń kadr', rzeczy: 'co zabrać', obchod: 'szukaj ujęcia', wystarczy: 'wystarczy', start: 'zaczynaj', podglad: 'włącz podgląd', cicho: 'cisza', mow: 'mów', powiedz: 'powtórz', pomoc: 'pomoc', auto1: 'rób sam', auto0: 'nie rób sam', zostalo: 'czego brakuje', stop: 'poczekaj', usun: 'usuń ostatnie', gdzie: 'co teraz', tak: 'tak' };
+const NAZWA = { zdjecie: 'zrób zdjęcie', powtorz: 'jeszcze raz', kolejne: 'jeszcze jedno zdjęcie', dalej: 'dalej', wstecz: 'wróć', szeroki: 'szerzej', zwykly: 'bliżej', ocen: 'oceń kadr', rzeczy: 'co zabrać', ustaw: 'ustaw kadr', dlaczego: 'dlaczego taka ocena', wysokosc: 'jak wysoko', widac: 'co ma być widać', obchod: 'gdzie stanąć', wystarczy: 'wystarczy', start: 'zaczynaj', podglad: 'włącz podgląd', cicho: 'cisza', mow: 'mów', powiedz: 'powtórz', pomoc: 'pomoc', auto1: 'rób sam', auto0: 'nie rób sam', zostalo: 'czego brakuje', stop: 'poczekaj', usun: 'usuń ostatnie', gdzie: 'co teraz', tak: 'tak' };
 // polecenia, których pomyłkowe wykonanie boli, wymagają większej pewności
 const PROG = { zdjecie: 0.35, za: 0.35, koniec: 0.6, usun: 0.5, tak: 0.6, cicho: 0.65 };
 // Hasło „Hej Kadr”: bez niego nie reagujemy na nic, więc można normalnie rozmawiać. Po haśle i po każdej odpowiedzi słuchamy jeszcze chwilę bez hasła.

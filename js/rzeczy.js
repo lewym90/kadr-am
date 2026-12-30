@@ -105,6 +105,14 @@ export async function obejrzyj(c, typ = '', dokladnie = false) {
   if (loz && (await OKO.zapytaj('loz', [wycinek(c, loz, 0.05)]))[0] > ROZSCIELONE) stanem.lozko = loz;
   return { l, stanem, w: zasady(l, typ, stanem), dodaj: dodatki(l, typ) };
 }
+// Co w samej kompozycji widać gołym okiem: ucięte główne meble i rzeczy tuż przed obiektywem. Tylko fakty z ramek, bez domysłów.
+const GLOWNE = { 51: ['Kanapa', 'ucięta'], 76: ['Łóżko', 'ucięte'], 192: ['Wanna', 'ucięta'] }, BLISKIE = { 10: 'Stół', 99: 'Stół', 168: 'Stolik', 3: 'Krzesło', 61: 'Fotel' };
+export function kompozycja(l) {
+  const w = [], g = l.filter((q) => GLOWNE[q.k] && q.p > 0.6 && pole(q) > 0.04).sort((a, b) => pole(b) - pole(a))[0];
+  if (g) { const [n, u] = GLOWNE[g.k], lewo = g.x < 0.012, prawo = g.x + g.w > 0.988; if (lewo && prawo) w.push({ co: 'uciete', strona: 0, t: `${n} nie mieści się w kadrze` }); else if (lewo || prawo) w.push({ co: 'uciete', strona: lewo ? -1 : 1, t: `${n} jest ${u} z ${lewo ? 'lewej' : 'prawej'} strony` }); }
+  const b = l.filter((q) => BLISKIE[q.k] && q.p > 0.5 && q.y + q.h > 0.985 && pole(q) > 0.1 && q.h > 0.22).sort((x, y) => pole(y) - pole(x))[0]; if (b) w.push({ co: 'blisko', t: `${BLISKIE[b.k]} stoi tuż przed obiektywem i zasłania dół kadru` });
+  return w;
+}
 // jaki to pokój → typ albo null, gdy nie ma pewności
 export function zgadnijPokoj(l) {
   const n = (k, p = 0.5) => l.filter((q) => q.k === k && q.p > p).length, kuch = n(135) + n(150) + n(202) + n(134) + n(269) + n(311) + n(164), laz = n(154) * 2 + n(192) * 2 + n(302) + n(82) * 0.6 + n(77) * 0.4 + n(80) * 0.3;

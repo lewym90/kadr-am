@@ -74,6 +74,11 @@ export function ocen(m, { wykryte = [], porzadek = null, wnetrze = true, ob = 1,
   return { pkt: Math.round(Math.max(0, Math.min(100, pkt))), czesci: Object.fromEntries(Object.entries(cz).map(([k, v]) => [k, Math.round(v * 100)])), rady: rady.map((r) => r[1]) };
 }
 
+// jedna skala wszędzie: na żywo i na gotowym zdjęciu. Kompozycja (ocena modelu) waży 60%, technika 40%
+export const razem = (kompozycja, technika) => Math.round(0.6 * kompozycja + 0.4 * technika);
+// technika na żywo: liczy się tylko to, czego obróbka już nie uratuje
+export const technika = (m, rzeczy, czlowiek) => Math.round(25 * lin(m.jasnosc, 20, 60) + 20 * lin(m.biale, 0.3, 0.06) + 40 + 15 * (czlowiek ? 0 : Math.max(0, 1 - rzeczy * 0.22)));
+
 // Trener na żywo: jedna, najważniejsza podpowiedź. { t: tekst, ok: można robić, st: waga }
 export function trener(s) {
   const { m, czujnik, wykryte = [], ludzie = '', sprawdzam = false, porzadek = null, ob = 1, wnetrze = true, ruch = 0, wys = null } = s;

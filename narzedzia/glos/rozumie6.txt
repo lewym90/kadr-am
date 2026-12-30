@@ -1,0 +1,10 @@
+ustaw | gdzie teraz obrócić ten telefon;powiedz mi w którą stronę mam się obrócić;jak mam przesunąć aparat żeby było lepiej;pokaż mi jak ustawić kadr;to gdzie mam celować;ustaw mi to jak najlepiej;w którą stronę przekręcić telefon;co mam zrobić żeby kadr był lepszy;pokaż mi lepszy kadr;jak to ustawić żeby było idealnie
+obchod | skąd powinienem zrobić to zdjęcie;gdzie najlepiej postawić ten statyw;w którym miejscu mam stanąć;pokaż mi skąd zrobić najlepsze zdjęcie;gdzie mam się ustawić;czy stąd będzie dobrze;z którego rogu będzie najlepiej
+dlaczego | dlaczego dałeś tak mało;czemu ten kadr jest słaby;co jest nie tak z tym kadrem;skąd się wzięła ta ocena;co tak obniża punkty
+wysokosc | na jakiej wysokości mam trzymać telefon;jak wysoko mam postawić statyw;czy nie jest za nisko;mam dać wyżej czy niżej
+widac | co powinno być na tym zdjęciu;co dokładnie ma być widać;co mam pokazać w tym pokoju
+NIC | gdzie tu jest włącznik światła;niech pan przesunie krzesło;czemu tu jest tak zimno;ile państwo chcą za to mieszkanie;w którą stronę otwierają się drzwi;pani stanie w drzwiach;jak wysoko są te szafki;co jest w tej szafie;obrócę się na chwilę
+ocen | jak to teraz wygląda;czy tak jest dobrze;oceń mi ten kadr
+rzeczy | co mam stąd zabrać;co przeszkadza w kadrze
+zdjecie | zrób teraz zdjęcie;dobra rób zdjęcie
+szeroki | pokaż szerzej

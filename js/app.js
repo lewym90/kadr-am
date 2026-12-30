@@ -1,7 +1,7 @@
 // Kadr AM — ekrany i przebieg sesji.
 import * as DB from './dane.js';
 import { POKOJE, RODZAJE, listaUjec, ujecie, swiatloNaScianie, ciemnoNaDworze, naDworze } from './ujecia.js';
-import { ocen, ostroscPelna, pochylenie, rozne, trener } from './analiza.js';
+import { ocen, ostroscPelna, pochylenie, rozne, trener, razem, technika } from './analiza.js';
 import { Watek, obraz, jpeg, rozkoduj, zPlotna, zmniejszBlob } from './obrobka.js';
 import * as K from './kamera.js';
 import * as W from './wykryj.js';
@@ -15,6 +15,7 @@ import { wybierzZdjecia } from './wybor.js';
 import * as ASY from './asystent.js';
 import * as MOWA from './mowa.js';
 import { odcien, wspolny } from './biel.js';
+import { rzut, sprawdz } from './kadry.js';
 import { test } from './test.js';
 import { foto, odNowa } from './foto.js';
 
@@ -122,7 +123,7 @@ async function rysujZdjecie() {
   const rady = [...new Set([...(m?.popraw || []), ...(o?.rady || [])])];
   ekran.innerHTML = `${gora('sesja', `<button class="lacze zle" data-a="usun">Usuń</button>`)}
   <div class="porown ${z.H > z.W ? 'pion' : ''}" id="porown"><img alt="Zdjęcie przed obróbką" id="ob-org" src="${url(z.id + '-mini', z.mini)}">${wyn ? `<img class="po" alt="Zdjęcie po obróbce" id="ob-wyn" src="${url(z.id + '-mini', z.mini)}"><i></i><span>Przed</span><span>Po</span>` : ''}</div>
-  ${o && z.stan !== 'blad' ? `<div class="wynik">${kolko(z)}<div><h2>${punkty(z) < 55 ? 'Lepiej powtórz' : punkty(z) < 70 ? 'Może być, ale stać Cię na lepsze' : !m && !('Kompozycja' in o.czesci) ? 'Technicznie dobre' : punkty(z) >= 85 ? 'Świetne zdjęcie' : 'Dobre zdjęcie'}</h2><p class="szary">${m ? esc(m.werdykt) : 'Kompozycja' in o.czesci ? 'Oceniam kompozycję, światło, ostrość i proste ściany.' : 'Oceniam światło, ostrość i proste ściany. Kompozycji ta liczba nie obejmuje.'}</p></div></div>` : z.stan === 'blad' ? `<p class="uwaga">Nie udało się obrobić zdjęcia. ${esc(z.blad)} Oryginał jest bezpieczny.</p>` : '<div class="wynik"><span class="pkt cz"><i class="kreci"></i></span><h2>Obrabiam zdjęcie</h2></div>'}
+  ${o && z.stan !== 'blad' ? `<div class="wynik">${kolko(z)}<div><h2>${punkty(z) < 55 ? 'Lepiej powtórz' : punkty(z) < 70 ? 'Może być, ale stać Cię na lepsze' : !m && !('Kompozycja' in o.czesci) ? 'Technicznie dobre' : punkty(z) >= 85 ? 'Świetne zdjęcie' : 'Dobre zdjęcie'}</h2><p class="szary">${m ? esc(m.werdykt) : 'Kompozycja' in o.czesci ? 'Kompozycja to 60% oceny, a reszta to światło, ostrość, proste ściany i porządek.' : 'Oceniam światło, ostrość i proste ściany. Kompozycji ta liczba nie obejmuje.'}</p></div></div>` : z.stan === 'blad' ? `<p class="uwaga">Nie udało się obrobić zdjęcia. ${esc(z.blad)} Oryginał jest bezpieczny.</p>` : '<div class="wynik"><span class="pkt cz"><i class="kreci"></i></span><h2>Obrabiam zdjęcie</h2></div>'}
   ${rady.length ? `<ul class="rady">${rady.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
   <div class="dwa" style="margin:14px 0">${z.klucz ? `<button class="drugi" data-a="rob" data-k="${z.klucz}">Powtórz</button>` : ''}<button class="drugi" data-a="glowne">${okladka(s) === z ? 'To zdjęcie główne' : 'Ustaw jako główne'}</button>${M.dostepny() && z.stan === 'gotowe' ? '<button class="drugi" data-a="mistrz1">Zapytaj Claude’a o ocenę</button>' : ''}</div>
   ${o ? `<div class="miary">${Object.entries(o.czesci).map(([k, v]) => `<div class="miara"><span>${k}</span><i style="--v:${v}%"></i></div>`).join('')}</div>` : ''}
@@ -198,7 +199,7 @@ async function ocenGotowe(z) {
   o.rady = (z.ocena?.rady || []).filter((r) => !r.startsWith('Kadr jest słaby.')); let pelna = false;
   if (await Promise.race([OKO.wczytaj(), new Promise((r) => setTimeout(() => r(false), 60000))])) {
     const r = await OKO.ocenZOdciskiem(c, zew); z.odcisk = r.odcisk; pelna = true;
-    const k = OKO.punkty(r.y, zew); o.czesci = { Kompozycja: k, ...o.czesci }; o.pkt = Math.round((o.pkt + k) / 2); if (k < 45) o.rady.unshift(SLABY);
+    const k = OKO.punkty(r.y, zew); o.czesci = { Kompozycja: k, ...o.czesci }; z.technika = o.pkt; o.pkt = razem(k, o.pkt); z.skala = 2; if (k < 45) o.rady.unshift(SLABY);
   }
   c.width = c.height = 0; z.ocena = o; z.poObrobce = pelna; return pelna;
 }
@@ -290,7 +291,7 @@ function brakAparatu(e) {
 function zamknijAparat() { A.skan?.stop('anuluj'); ap.classList.remove('skan'); A.rob = false; clearTimeout(A.petla); cancelAnimationFrame(A.raf); A.zapytanie?.abort(); K.wylacz(); A.blok?.release?.().catch(() => {}); clearInterval(A.odliczanie); A.odliczanie = 0; A.glos = false; ASY.zamilknij(); ASY.wylacz(); ap.hidden = true; $('#stop-klatka').hidden = true; clearInterval(straz); ciemnyEkran(false); D.hidden = true; document.body.style.overflow = ''; pamiec.set('wroc', ''); sprzatnijProby(S.sesja); idz('sesja'); wyrownajKolory(S.sesja.id); }
 // iPhone rozmywa górny pasek kolorem strony, więc przy aparacie strona też jest czarna
 const ciemnyEkran = (tak) => { document.documentElement.classList.toggle('ciemny', tak); if (!tak) document.documentElement.classList.remove('bok', 'odwr'); $('meta[name=theme-color]').content = tak ? '#000000' : '#F5F3F1'; };
-const nowyKadr = () => { A.stan = null; A.wyk = []; A.wys = null; A.pomiary = []; A.dobrze = 0; A.oko = A.naj = null; A.okoOd = 0; A.rz = null; A.rzOd = 0; A.rzBylo = new Map(); };
+const nowyKadr = () => { A.stan = null; A.wyk = []; A.wys = null; A.pomiary = []; A.dobrze = 0; A.oko = A.naj = null; A.okoOd = 0; A.rz = null; A.rzOd = 0; A.rzBylo = new Map(); A.cel = null; A.celOk = false; };
 const kluczCelu = (x) => `${S.sesja.id}-${x.klucz}-cel`;
 const gruby = (t, slowo) => (t.startsWith(slowo) ? `<b>${slowo}</b>${esc(t.slice(slowo.length))}` : `<b>${slowo}:</b> ${esc(t)}`);
 const kroki = (l) => `<ol>${l.filter(Boolean).map((t) => `<li>${t}</li>`).join('')}</ol>`;
@@ -302,7 +303,7 @@ function karta(pok = true, poCichu = false) {
   const pyta = !zPlanu && !q.dodatkowe && P.wnetrze && !OKO.zepsute(), wPokoju = listaUjec(S.sesja).filter((y) => y.kp === x.kp), lista = S.sesja.plany?.[x.kp]?.lista?.length ? S.sesja.plany[x.kp].lista : P.lista;
   const slonce = P.slonce ? `<details><summary>Kiedy słońce oświetli tę ścianę?</summary><p class="szary" style="margin:8px 0">W którą stronę patrzy?</p><div class="chipy" style="color:#1F1D1A">${[['Północ', 0], ['Wschód', 90], ['Południe', 180], ['Zachód', 270]].map(([n, a]) => `<button class="chip" data-a="slonce" data-k="${a}">${n}</button>`).join('')}</div><p id="slonce" style="margin-top:8px"></p></details>` : '';
   const pomin = '<button class="lacze jasne" data-a="pomin">Pomiń</button>';
-  k.innerHTML = `<div class="kar ${widac ? '' : 'bez'}">${widac ? `<figure><img alt="Miejsce, w które masz celować" src="${widac}"><figcaption>Celuj w tę stronę</figcaption></figure>` : ''}<div class="tresc">${wPokoju.length > 1 || q.pkt ? `<p class="szary">${wPokoju.length > 1 ? `Zdjęcie ${x.nr + 1} z ${wPokoju.length} w tym miejscu` : ''}${wPokoju.length > 1 && q.pkt ? ', ' : ''}${q.pkt ? `${wPokoju.length > 1 ? 'kadr' : 'Kadr'} ${q.pkt} na 100` : ''}</p>` : ''}<h2>${esc(x.pokoj)}</h2>${ciemnoNaDworze() && naDworze(x.typ) ? '<p class="szary">Na dworze jest ciemno. To zdjęcie lepiej zrobić za dnia.</p>' : ''}${pyta
+  k.innerHTML = `<div class="kar ${widac ? '' : 'bez'}">${widac ? `<figure><img alt="Miejsce, w które masz celować" src="${widac}"><figcaption>Celuj w tę stronę</figcaption></figure>` : ''}<div class="tresc">${wPokoju.length > 1 || q.pkt ? `<p class="szary">${wPokoju.length > 1 ? `Zdjęcie ${x.nr + 1} z ${wPokoju.length} w tym miejscu` : ''}${wPokoju.length > 1 && q.pkt ? ', ' : ''}${q.pkt ? `${wPokoju.length > 1 ? 'kadr' : 'Kadr'} ${naSkali(q.pkt)} na 100` : ''}</p>` : ''}<h2>${esc(x.pokoj)}</h2>${ciemnoNaDworze() && naDworze(x.typ) ? '<p class="szary">Na dworze jest ciemno. To zdjęcie lepiej zrobić za dnia.</p>' : ''}${pyta
     ? `<p>Każde wnętrze jest inne, więc najpierw pokaż mi to miejsce.</p>${kroki(['Stań w rogu albo w wejściu.', 'Dotknij przycisku i <b>powoli obracaj się z telefonem</b>, aż pokażesz całość.', 'Wybiorę najlepszy kadr i strzałką zaprowadzę Cię do niego.'])}<button class="glowny" data-a="obchod">Pokaż to miejsce</button><div class="dwa"><button class="lacze jasne" data-a="kadruj">Sam wybiorę ujęcie</button>${pomin}</div>`
     : `${kroki([gruby(q.stan, 'Stań'), q.cel && gruby(q.cel, 'Celuj'), `<b>Telefon:</b> trzymaj ok. ${q.wys} cm nad podłogą${q.linia ? `, ${esc(q.linia)}` : ''}.`, lista.length && `<b>Przed zdjęciem:</b> ${esc(lista.join(', '))}.`])}${slonce}<button class="glowny" data-a="kadruj">Stoję, włącz aparat</button><div class="dwa">${x.typ !== 'widok' && !OKO.zepsute() ? `<button class="lacze jasne" data-a="obchod">${zPlanu ? 'Sprawdź z innego miejsca' : 'Pokaż mi to miejsce'}</button>` : ''}${pomin}</div>`}</div></div>`;
   k.insertAdjacentHTML('afterbegin', `<button class="szklo okr kar-x" data-a="koniec" aria-label="Zakończ fotografowanie">${ik('x')}</button>`);
@@ -321,33 +322,43 @@ async function okoGotowe() { // pierwszy raz trzeba pobrać model, potem jest w 
   if (ap.hidden) return false; if (!ok) { karta(true); if (ok === false) dymek('Nie udało się wczytać modelu. Połącz się raz z internetem.', 5000); }
   return !!ok;
 }
+// ocena na tej samej skali, co gotowe zdjęcie
+const naSkali = (komp) => { const czl = A.rz?.pewne.some((q) => LUDZIE.includes(q.co)); return razem(komp, A.m ? technika(A.m, A.rz ? new Set(A.rz.pewne.filter((q) => !LUDZIE.includes(q.co)).map((q) => q.co)).size : 0, czl) : 100); };
+const poza_ = () => { const c = K.czujnikZywy(); return { ob: K.kamera.ob, pitch: c?.pitch || 0, roll: -(c?.roll || 0) }; }; // przechył czujnika i obrazu mają przeciwne znaki
+// obiektywy, którymi warto zrobić to miejsce: zwykły daje więcej szczegółów, więc szeroki musi być wyraźnie lepszy
+const KARA_SZER = 0.8;
 async function obchod() {
   if (!$('#video').videoWidth || !A.obraz) { dymek('Aparat się jeszcze włącza. Spróbuj za sekundę.'); return; }
   if (!(await okoGotowe())) return;
-  const x = A.ujecie, P = POKOJE[x.typ], kl = [], oceny = [], maks = 30, mala = document.createElement('canvas'), zew = !P.wnetrze; let ost = null, ostK = null, pop = null, koniec = null, luka = 0;
-  karta(false); $('#cel').hidden = true; A.rob = true; ap.classList.add('skan'); A.skan = { stop: (jak) => (koniec = jak) }; await ustawObiektyw(P.ob);
-  const napis = (t) => { const e = $('#trener'); if (e.textContent !== t) e.textContent = t; e.className = ''; };
-  const licznik = () => { const b = kl.reduce((a, q) => Math.max(a, q.pkt || 0), 0); $('#skan-ile').textContent = kl.length ? `${odm(kl.length, 'Obejrzany', 'Obejrzane', 'Obejrzanych')} ${kl.length} ${odm(kl.length, 'kadr', 'kadry', 'kadrów')}${b ? `, najlepszy ma ${b} na 100` : ''}` : ''; $('#skan-ok').disabled = kl.length < 3; };
-  licznik(); napis('Powoli obracaj się z telefonem'); if (A.glos) mow('Powoli obracaj telefon. Gdy pokażesz całość, powiedz „wystarczy”.');
-  while (!koniec && kl.length < maks && !ap.hidden) {
-    await new Promise((r) => setTimeout(r, 140));
+  const x = A.ujecie, P = POKOJE[x.typ], kl = [], zew = !P.wnetrze, szer = K.kamera.zoomy?.includes(0.5), krok = szer ? (P.ob === 0.5 || zew ? 14 : 26) : 11, mala = document.createElement('canvas'), praca_ = []; let ost = null, ostK = null, pop = null, popK = null, popT = 0, stoiOd = 0, koniec = null, zrobione = 0, suma = 0;
+  karta(false); $('#cel').hidden = true; A.rob = true; A.cel = null; ap.classList.add('skan'); A.skan = { stop: (jak) => (koniec = jak) }; await ustawObiektyw(szer ? 0.5 : P.ob); await K.ustalony();
+  const napis = (t) => { const e = $('#trener'); if (e.textContent !== t) e.textContent = t; e.className = ''; }, od = performance.now();
+  const licznik = () => { const b = kl.reduce((a, q) => Math.max(a, ...q.l.map((k) => k.pkt)), 0); $('#skan-ile').textContent = b ? `Najlepszy kadr do tej pory: ${naSkali(b)} na 100` : ''; $('#skan-ok').disabled = !kl.length; };
+  licznik(); napis('Obróć się od ściany do ściany'); if (A.glos) mow('Pokaż mi pokój. Obróć się z telefonem od ściany do ściany, a na końcu się zatrzymaj.');
+  while (!koniec && kl.length < 30 && !ap.hidden) {
+    await new Promise((r) => setTimeout(r, 90));
     try {
-      const c = K.klatka(160, mala), d = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, c.width, c.height).data, m = new Uint8Array(192), cz = K.czujnikZywy(), kier = K.kierunek();
+      const t = performance.now(), c = K.klatka(160, mala), d = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, c.width, c.height).data, m = new Uint8Array(192), cz = K.czujnikZywy(), kier = K.kierunek();
       for (let y = 0; y < 12; y++) for (let q = 0; q < 16; q++) m[y * 16 + q] = d[(((y + 0.5) * c.height / 12 | 0) * c.width + ((q + 0.5) * c.width / 16 | 0)) * 4 + 1];
-      const ruch = pop ? rozne(pop, m) : 0, nowy = !ost || (kier != null && ostK != null ? Math.abs(OKO.roznicaKierunku(ostK, kier)) > 11 : rozne(ost, m) > 22); pop = m;
-      if (cz && Math.abs(cz.pitch) > 9) { napis(cz.pitch > 0 ? '↓ Celuj trochę niżej' : '↑ Celuj trochę wyżej'); continue; }
-      napis(ruch > 26 ? 'Trochę wolniej' : kl.length < 3 ? 'Powoli obracaj się z telefonem' : kl.length < 8 ? 'Dobrze, pokazuj dalej' : 'Gdy pokażesz całość, dotknij przycisku');
-      if (nowy && ruch < 20 && oceny.length - luka < 6) {
-        const f = K.klatka(720), q = { i: kl.length, kier, mini: await zPlotna(f, 720, 0.8) }; kl.push(q); ost = m; ostK = kier; licznik();
-        oceny.push(OKO.ocen(f, zew).then((y) => { q.y = y; q.pkt = OKO.punkty(y, zew); luka++; f.width = f.height = 0; if (!koniec) licznik(); }).catch((e) => { luka++; console.warn(e); }));
+      const ruch = pop ? rozne(pop, m) : 0, tempo = kier != null && popK != null ? Math.abs(OKO.roznicaKierunku(popK, kier)) / (t - popT) * 1000 : null; if (tempo !== null) suma += Math.abs(OKO.roznicaKierunku(popK, kier)); pop = m; popK = kier; popT = t;
+      const szybko = tempo !== null ? tempo > 60 : ruch > 34, stoi = tempo !== null ? tempo < 4 : ruch < 5, nowy = !ost || (kier != null && ostK != null ? kl.every((q) => Math.abs(OKO.roznicaKierunku(q.kier, kier)) > krok) : rozne(ost, m) > (szer ? 34 : 22));
+      if (cz && Math.abs(cz.pitch) > 16) { napis(cz.pitch > 0 ? '↓ Celuj trochę niżej' : '↑ Celuj trochę wyżej'); continue; }
+      napis(szybko ? 'Trochę wolniej' : t - od < 4000 || !kl.length ? 'Obróć się od ściany do ściany' : stoi ? 'Mam. Obracaj dalej albo postój chwilę' : 'Dobrze, pokazuj dalej');
+      if (nowy && !szybko) {
+        const f = K.klatka(1280), q = { kier, poz: poza_(), l: [] }; kl.push(q); ost = m; ostK = kier; q.obraz = zPlotna(f, 1280, 0.85); const f2 = document.createElement('canvas'); f2.width = f.width; f2.height = f.height; f2.getContext('2d').drawImage(f, 0, 0); f.width = f.height = 0;
+        praca_.push((praca_.at(-1) || Promise.resolve()).then(async () => { if (koniec === 'anuluj' || ap.hidden) return; q.l = await sprawdz(f2, q.poz, { zew, obiektywy: szer && P.ob !== 0.5 && !zew ? [1, 0.5] : [K.kamera.ob], co: 7, stop: () => koniec === 'anuluj' || ap.hidden }); f2.width = f2.height = 0; zrobione++; if (!koniec) licznik(); }).catch((e) => console.warn('kadry', e)));
       }
+      if (stoi) stoiOd ||= t; else stoiOd = 0; // kto się zatrzymał, ten skończył; ze statywu wystarczy jedno spojrzenie
+      if (kl.length && stoiOd && t - stoiOd > 3500 && t - od > 5500) koniec = 'ok'; if (suma > 345) koniec = 'ok';
     } catch (e) { console.warn(e); }
   }
   A.skan = null; ap.classList.remove('skan'); if (ap.hidden) { A.rob = false; return; }
-  if (koniec === 'anuluj' || kl.length < 2) { A.rob = false; karta(true); await ustawObiektyw(); return; }
-  czekaj('Wybieram najlepszy kadr', 'To potrwa kilka sekund.'); let stop = false; A.zapytanie = { abort: () => (stop = true) };
-  await Promise.all(oceny); A.rob = false; if (ap.hidden) return;
-  const n = stop ? [] : OKO.wybierz(kl, zew); if (!n.length) { karta(true); await ustawObiektyw(); return; }
+  if (koniec === 'anuluj' || !kl.length) { A.rob = false; karta(true); await ustawObiektyw(); return; }
+  if (A.glos) mow('Mam cały pokój. Wybieram najlepszy kadr.', { pilne: true, pamietaj: false }); czekaj('Wybieram najlepszy kadr', 'To potrwa kilka sekund.'); let stop = false; A.zapytanie = { abort: () => { stop = true; koniec = 'anuluj'; } };
+  await Promise.all(praca_); A.rob = false; if (ap.hidden) return;
+  const wsz = kl.flatMap((q, i) => q.l.map((k) => ({ ...k, i: i * 3 + k.yaw / 7, y: k.y - (k.ob === 0.5 && P.ob !== 0.5 ? KARA_SZER : 0), kier: q.kier == null ? null : (q.kier + k.yaw + 360) % 360, zrodlo: q })));
+  const n = stop ? [] : OKO.wybierz(wsz, zew); if (!n.length) { karta(true); await ustawObiektyw(); return; }
+  for (const k of n) { const c = zPlotnaObraz(await obraz(await k.zrodlo.obraz)), pion = c.height > c.width, r = rzut(c, k.zrodlo.poz, k.yaw, k.ob, pion ? 540 : 720, pion ? 720 : 540) || c; k.mini = await zPlotna(r, 720, 0.82); c.width = c.height = 0; }
   await zapiszPlan(x, P, n, await zabierzPrzed(n, x.typ));
 }
 // co zabrać, zanim zrobi się zdjęcie z wybranego miejsca
@@ -358,14 +369,16 @@ async function zabierzPrzed(n, typ) {
 }
 async function zapiszPlan(x, P, n, lista = []) {
   const stary = S.sesja.plany?.[x.kp], byl = stary?.ujecia?.[0]?.pkt || 0, ob = K.kamera.ob;
-  if (byl > n[0].pkt + 3) { karta(true); await ustawObiektyw(); dymek(`Poprzednie miejsce było lepsze: ${byl} na 100, a to ma ${n[0].pkt}. Wróć tam.`, 7000); return; }
+  if (byl > n[0].pkt + 3) { karta(true); await ustawObiektyw(); const t = `Poprzednie miejsce było lepsze: ${naSkali(byl)} na sto, a to ma ${naSkali(n[0].pkt)}. Wróć tam.`; dymek(t, 7000); if (A.glos) mow(t, { pilne: true }); return; }
   for (const y of listaUjec(S.sesja)) if (y.kp === x.kp) zwolnij(kluczCelu(y));
-  const ujecia = n.map((k, i) => ({ nazwa: ['Najlepsze ujęcie', 'Drugie ujęcie', 'Trzecie ujęcie'][i], stan: 'Stań tam, skąd pokazywałeś to miejsce.', cel: 'Celuj tak, jak na tym zdjęciu. Pokażę Ci, w którą stronę się obrócić.', ob, wys: P.wys, linia: '', mini: k.mini, kier: k.kier, tok: TOK, pkt: k.pkt }));
+  const ujecia = n.map((k, i) => ({ nazwa: ['Najlepsze ujęcie', 'Drugie ujęcie', 'Trzecie ujęcie'][i], stan: 'Stań tam, skąd pokazywałeś to miejsce.', cel: 'Celuj tak, jak na tym zdjęciu. Pokażę Ci, w którą stronę się obrócić.', wys: P.wys, linia: '', mini: k.mini, kier: k.kier, tok: TOK, pkt: k.pkt, ob: k.ob ?? ob }));
   S.sesja.plany = { ...S.sesja.plany, [x.kp]: { ujecia, lista } }; await DB.zapisz('sesje', S.sesja.id, S.sesja).catch(() => {});
   const l = listaUjec(S.sesja).filter((y) => y.kp === x.kp); A.ujecie = l.find((y) => !najlepsze(S.sesja, y.klucz)) || l[0];
-  nowyKadr(); karta(true); await ustawObiektyw();
-  if (!byl && n[0].pkt >= 60 && n.length > 1) dymek(`${n.length === 2 ? 'Dwa kadry są' : 'Trzy kadry są'} prawie tak samo dobre. Zrób ${n.length === 2 ? 'oba' : 'wszystkie'} i zostaw ładniejszy.`, 6000);
-  if (byl || n[0].pkt < 60) dymek(byl ? `To miejsce jest lepsze: ${n[0].pkt} na 100, a poprzednie miało ${byl}.` : 'Z tego miejsca wychodzi słaby kadr. Sprawdź jeszcze inny róg.', 6000);
+  nowyKadr(); karta(true, true); await ustawObiektyw();
+  const ile = naSkali(n[0].pkt), slabo = n[0].pkt < 60, t = byl ? `To miejsce jest lepsze: ${ile} na sto, a poprzednie miało ${naSkali(byl)}.` : slabo ? `Stąd najlepszy kadr ma tylko ${ile} na sto. Sprawdź jeszcze inny róg.` : n.length > 1 ? `${n.length === 2 ? 'Dwa kadry są' : 'Trzy kadry są'} prawie tak samo dobre. Zrób ${n.length === 2 ? 'oba' : 'wszystkie'} i zostaw ładniejszy.` : '';
+  if (!A.glos) { if (t) dymek(t, 6000); return; }
+  if (byl || !slabo) { karta(false); A.prowadz = true; A.mowiona = ''; } // ze statywu nikt nie chodzi do telefonu: od razu prowadzimy
+  mow(`${t || `Najlepszy kadr ma ${ile} na sto.`} ${slabo && !byl ? 'Przestaw się i powiedz „sprawdź to miejsce”.' : `${lista.length ? `${lista.slice(0, 2).map((q) => q[0].toUpperCase() + q.slice(1)).join('. ')}. ` : ''}Nie ruszaj się z miejsca, poprowadzę Cię.`}`, { pilne: true });
 }
 async function ustawObiektyw(v = ujecie(A.ujecie).ob) {
   const z = K.kamera.zoomy || [1]; await K.obiektyw(z.includes(v) ? v : 1).catch(() => dymek('Nie udało się zmienić obiektywu.'));
@@ -410,21 +423,19 @@ function patrzOkiem(t) {
   OKO.ocenBoki(c, zew).then((w) => { if (A.ujecie !== x) return; A.oko = { ...w, bok: zew ? 0 : w.bok, kier, pkt: OKO.punkty(w.y, zew) }; if (!A.naj || w.y > A.naj.y) A.naj = { y: w.y, kier }; }).catch((e) => console.warn(e))
     .finally(() => { okoZajete = false; okoT = performance.now() + Math.max(250, (performance.now() - od) * 0.6); });
 }
-const wStrone = (r) => `${r > 0 ? '→' : '←'} Obróć się ${Math.abs(r) > 60 ? 'mocno ' : Math.abs(r) < 25 ? 'lekko ' : ''}w ${r > 0 ? 'prawo' : 'lewo'}`;
+const stopnie = (r) => Math.max(5, Math.round(Math.abs(r) / 5) * 5);
+const wStrone = (r) => `${r > 0 ? '→' : '←'} Obróć telefon w ${r > 0 ? 'prawo' : 'lewo'} o ${stopnie(r)}°`, troche = (r) => `${r > 0 ? '→' : '←'} Obróć telefon jeszcze trochę w ${r > 0 ? 'prawo' : 'lewo'}`;
+// dokąd prowadzimy: kadr znaleziony przed chwilą („Ustaw kadr”) albo z planu po pokazaniu pokoju
+const dokad = () => { const q = ujecie(A.ujecie); return A.cel || (q.kier != null && q.tok === TOK ? { kier: q.kier, pkt: q.pkt } : null); };
 function zOkiem(p) { // najpierw właściwy kierunek, potem poziom i wysokość, na końcu jakość kadru
-  const q = ujecie(A.ujecie), k = K.kierunek(), r = q.kier != null && q.tok === TOK && k != null ? OKO.roznicaKierunku(k, q.kier) : null;
-  if (r !== null && Math.abs(r) > 8) return { ...p, t: wStrone(r), co: 'kierunek', ok: false, mozna: false };
-  if (!p.mozna || !A.oko) return p;
-  let t = '';
-  if (r === null) {
-    const wroc = A.naj && k != null && A.naj.kier != null && A.naj.y - A.oko.y > (POKOJE[A.ujecie.typ].wnetrze ? 1.3 : 0.35) ? OKO.roznicaKierunku(k, A.naj.kier) : 0;
-    if (Math.abs(wroc) > 10) t = `${wStrone(wroc)}, tam było lepiej`;
-    else if (A.oko.pkt < 78 && Math.abs(A.oko.bok) > OKO.PEWNY_BOK) t = wStrone(A.oko.bok > 0 ? 15 : -15);
-  }
-  if (!t && A.oko.pkt < 45) t = 'Słaby kadr, spróbuj z innego miejsca'; if (t && p.co === 'uwaga' && A.oko.pkt >= 45) t = ''; // najpierw porządek w kadrze
-  if (!t) { A.okoOd = 0; return p; }
-  A.okoOd ||= performance.now(); // po 15 s nie blokujemy: decyzja należy do człowieka
-  return performance.now() - A.okoOd > 15000 ? p : { ...p, t, co: 'kadr', ok: false };
+  const c = dokad(), k = K.kierunek(), r = c?.kier != null && k != null ? OKO.roznicaKierunku(k, c.kier) : null, dobrze = A.oko && A.oko.pkt >= 74;
+  if (r !== null && Math.abs(r) > (A.celOk ? 6 : 3)) { A.celOk = false; return { ...p, t: Math.abs(r) < 8 ? troche(r) : wStrone(r), co: 'kierunek', ok: false, mozna: false }; }
+  if (r !== null) A.celOk = true; if (!p.mozna || !A.oko) return p; if (p.co === 'uwaga') return p;
+  if (p.co !== 'ok') return p; if (dobrze) return p;
+  if (r !== null) return { ...p, t: A.cel ? (c.pkt >= 60 ? 'Jest dobrze, nie ruszaj się' : 'Tu wychodzi słabo. Pokaż mi cały pokój') : c.pkt >= 60 ? 'Tu jest najlepszy kadr. Nie ruszaj się' : 'Z tego miejsca wychodzi słabo. Sprawdź inny róg', ok: c.pkt >= 60 };
+  // bez wskazanego celu nie udajemy, że jest świetnie: mówimy, że da się lepiej i jak to sprawdzić
+  const wroc = A.naj && k != null && A.naj.kier != null && A.naj.y - A.oko.y > (POKOJE[A.ujecie.typ].wnetrze ? 1.3 : 0.35) ? OKO.roznicaKierunku(k, A.naj.kier) : 0;
+  return { ...p, t: Math.abs(wroc) > 10 ? `${wStrone(wroc)}, tam było lepiej` : OKO.zepsute() ? p.t : 'Da się lepiej. Dotknij „Ustaw kadr”', co: 'kadr', ok: false };
 }
 // wysokość telefonu z mebli w kadrze: liczy się dopiero, gdy dwa kolejne pomiary się zgadzają
 function zmierzWysokosc(m) {
@@ -450,21 +461,23 @@ function stanAsystenta() {
   const e = $('#ap-slucham'), a = ASY.asystent; e.hidden = !A.glos || a.stan === 'brak'; e.className = a.stan === 'slucha' && !a.mowi && ASY.czuwa() ? 'on' : '';
   const t = a.stan === 'laduje' ? 'Włączam słuchanie…' : a.stan !== 'slucha' ? 'Tylko mówię' : a.mowi ? 'Mówię. Dotknij, żeby przerwać' : ASY.czuwa() ? (a.slysze ? `Słucham. Ostatnio: „${a.slysze}”` : 'Słucham, mów') : 'Powiedz „Hej Kadr”'; if (e.textContent !== t) e.textContent = t;
 }
-const doMowy = (t) => t.replace(/^[←→↑↓⇧⇩↻↺] /, '');
+const doMowy = (t) => t.replace(/^[←→↑↓⇧⇩↻↺] /, '').replace(/(\d+)°/g, '$1 stopni').replace('Dotknij „Ustaw kadr”', 'Powiedz „ustaw kadr”');
 function mowPodpowiedz(p) { // mówi, gdy rada utrzyma się chwilę; powtarza po kilku sekundach, a nie przy każdym drgnięciu
   const t = performance.now(), nowa = p.t !== A.mowiona; if (!A.prowadz || A.odliczanie || p.co === 'sprawdzam' || t - (A.podOd || 0) < 700 || ASY.cisza() < (nowa ? 1500 : 25000)) return;
-  if (!nowa && p.ok) return; A.mowiona = p.t; mow(p.ok ? (A.auto ? 'Dobrze, nie ruszaj telefonu.' : 'Kadr jest dobry. Powiedz „zrób zdjęcie”.') : doMowy(p.t));
+  if (!nowa && p.ok) return; A.mowiona = p.t; mow(p.ok ? (A.auto ? 'Dobrze, nie ruszaj telefonu.' : dokad() ? 'Stop. Teraz jest dobrze. Powiedz „zrób zdjęcie”.' : 'Kadr jest dobry. Powiedz „zrób zdjęcie”.') : doMowy(p.t));
 }
 function poWyniku(z) { // po obróbce odzywa się tylko wtedy, gdy zdjęcie warto powtórzyć
   if (!z.zapowiedz) return; delete z.zapowiedz; if (!A.glos || z.stan !== 'gotowe') return; const r = z.ocena?.rady?.[0], nieostre = (z.ocena?.czesci?.['Ostrość'] ?? 100) < 45;
   if ((punkty(z) < 60 || nieostre) && !A.prowadz) dymek('Ostatnie zdjęcie wyszło słabo. Powiedz „jeszcze raz”, żeby je powtórzyć.', 6000);
   else if (punkty(z) < 60 || nieostre) mow(`To ostatnie zdjęcie wyszło słabo${r ? `. ${r}` : ''}. Powiedz „jeszcze raz”, żeby je powtórzyć.`);
 }
-const POMOC = [['Zrób zdjęcie', '„cyknij fotkę”, „zdjęcie za siedem sekund”'], ['Jeszcze raz', '„powtórz to zdjęcie”, „zrób jeszcze jedno”, „usuń ostatnie”'], ['Co zabrać?', 'mówię, co psuje kadr'], ['Oceń kadr', '„jak to wygląda?”, „co poprawić?”'], ['Szukaj ujęcia', 'obracasz telefon, a ja wybieram kadr; „wystarczy” kończy'], ['Dalej', '„pomiń ten pokój”, „wróć”, „teraz kuchnia”'], ['Szerzej, bliżej', 'zmienia obiektyw'], ['Czego brakuje?', 'sprawdzam komplet przed wyjściem'], ['Poczekaj', 'przerywa odliczanie'], ['Prowadź mnie', 'mówię rady na bieżąco; „cisza” to wyłącza'], ['Koniec', 'zamyka aparat']];
+const POMOC = [['Zrób zdjęcie', '„cyknij fotkę”, „zdjęcie za siedem sekund”'], ['Jeszcze raz', '„powtórz to zdjęcie”, „zrób jeszcze jedno”, „usuń ostatnie”'], ['Co zabrać?', 'mówię, co psuje kadr'], ['Gdzie obrócić telefon?', '„ustaw kadr”, „w lewo czy w prawo?”: sprawdzam i prowadzę'], ['Gdzie stanąć?', '„skąd zrobić najlepsze zdjęcie?”: pokazujesz pokój, a ja wybieram kadr'], ['Oceń kadr', '„jak to wygląda?”, „dlaczego tak mało?”'], ['Co ma być widać?', '„jak wysoko trzymać telefon?”'], ['Szukaj ujęcia', 'obracasz telefon, a ja wybieram kadr; „wystarczy” kończy'], ['Dalej', '„pomiń ten pokój”, „wróć”, „teraz kuchnia”'], ['Szerzej, bliżej', 'zmienia obiektyw'], ['Czego brakuje?', 'sprawdzam komplet przed wyjściem'], ['Poczekaj', 'przerywa odliczanie'], ['Prowadź mnie', 'mówię rady na bieżąco; „cisza” to wyłącza'], ['Koniec', 'zamyka aparat']];
 function oknoPolecen() { okno.innerHTML = `<h2>Mów do mnie normalnie</h2><p class="szary">Zacznij od „Hej Kadr”, a potem powiedz, co mam zrobić. Bez tego hasła nie reaguję i się nie odzywam. </p><p class="szary" style="margin:14px 0 8px">Kto ma mówić? Dotknij, żeby posłuchać.</p><div class="chipy trzy">${Object.entries(MOWA.LEKTORZY).map(([k, n]) => `<button class="chip" data-a="lektor" data-k="${k}" aria-pressed="${MOWA.jaki() === k}">${n}</button>`).join('')}</div><p class="szary" style="margin-top:18px">Przykłady poleceń:</p><dl class="polecenia">${POMOC.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><div class="stos"><button class="glowny" data-a="zamknij">Rozumiem</button></div>`; if (!okno.open) okno.showModal(); okno.scrollTop = 0; }
 const odKarty = async () => { if (okno.open) okno.close(); if (!$('#karta').hidden) { karta(false); K.czujniki(); await new Promise((r) => setTimeout(r, 900)); } };
 async function doUjecia(x) { A.ujecie = x; nowyKadr(); await ustawObiektyw(); await odKarty(); karta(false); }
 const ILE_SEK = ['', '', 'dwie', 'trzy', 'cztery', 'pięć', 'sześć', 'siedem', 'osiem', 'dziewięć', 'dziesięć'];
+const CO_WIDAC = { lazienka: 'Pokaż umywalkę i wannę albo prysznic na jednym zdjęciu. Sedes lepiej z boku kadru. Uważaj, żeby nie odbijać się w lustrze.', wc: 'Pokaż całe pomieszczenie zza progu, z zamkniętą klapą.', kuchnia: 'Pokaż cały ciąg szafek z blatem i kawałek podłogi. Blat ma być prawie pusty.', aneks: 'Pokaż szafki z blatem i to, jak kuchnia łączy się z salonem.', sypialnia: 'Pokaż całe łóżko, najlepiej lekko z boku, dwie ściany i kawałek podłogi.', przedpokoj: 'Pokaż korytarz wzdłuż, od końca do końca, razem z drzwiami.' };
+const widac = (typ) => CO_WIDAC[typ] || (LEPSZY[typ] ? `${LEPSZY[typ]}` : 'Pokaż dwie ściany, kawałek podłogi i główne meble w całości. Okno najlepiej z boku, a nie na wprost.');
 async function odlicz(s) {
   clearInterval(A.odliczanie); await odKarty(); mow(`Dobrze, ${ILE_SEK[s] || s} ${odm(s, 'sekunda', 'sekundy', 'sekund')}.`, { pilne: true }); let n = s + 1;
   A.odliczanie = setInterval(() => { n--; if (ap.hidden || n <= 0) { clearInterval(A.odliczanie); A.odliczanie = 0; if (!ap.hidden) zrob(); return; } $('#trener').textContent = `Zdjęcie za ${n}`; ASY.sygnal(n <= 3 ? 1175 : 880); }, 1000);
@@ -496,7 +509,13 @@ async function wykonaj({ co: p, arg }) {
   else if (p === 'powtorz') { if (!A.ostatnie) { mow('Nie ma jeszcze czego powtarzać.'); return; } await doUjecia(A.ostatnie); mow(`Powtarzamy: ${A.ostatnie.pokoj}. Ustaw kadr i powiedz „zrób zdjęcie”.`); }
   else if (p === 'kolejne') { const kp = (A.ostatnie || A.ujecie).kp, k = nowaProba(S.sesja, kp), x = listaUjec(S.sesja).find((q) => q.klucz === k); await doUjecia(x); mow(`Kolejne zdjęcie: ${x.pokoj}. Ustaw kadr i powiedz „zrób zdjęcie”.`); }
   else if (p === 'szeroki' || p === 'zwykly') { const v = p === 'szeroki' ? 0.5 : 1; if (!K.kamera.zoomy?.includes(v)) { mow('Ten obiektyw nie jest dostępny.'); return; } await ustawObiektyw(v); A.oko = null; mow(v < 1 ? 'Szeroki obiektyw.' : 'Zwykły obiektyw.'); }
-  else if (p === 'ocen') { if (!OKO.gotowe()) { mow(A.stan?.t ? doMowy(A.stan.t) : 'Jeszcze nie umiem ocenić tego kadru.'); return; } await odKarty(); mow('Patrzę.', { pilne: true, pamietaj: false }); const { pkt, ruch, l } = await ocenaKadru(); if (!ap.hidden) mow(`${pkt} na sto. ${[ruch, ...l.map((t) => t.replace(/\.$/, ''))].join('. ')}.`); }
+  else if (p === 'ocen' || p === 'dlaczego') {
+    if (!OKO.gotowe()) { mow(A.stan?.t ? doMowy(A.stan.t) : 'Jeszcze nie umiem ocenić tego kadru.'); return; } await odKarty(); mow('Patrzę.', { pilne: true, pamietaj: false }); const { komp, pkt, l } = await ocenaKadru(); if (ap.hidden) return;
+    mow(komp >= 74 && p === 'ocen' ? `${pkt} na sto. Kadr jest dobry.${l.length ? ` ${l.slice(0, 2).join('. ')}.` : ''}` : `${pkt} na sto. ${l.slice(0, 3).join('. ')}${l.length ? '. ' : ''}${komp < 74 ? 'Powiedz „ustaw kadr”, a poszukam lepszego.' : ''}`);
+  }
+  else if (p === 'ustaw') await ustawKadr();
+  else if (p === 'widac') mow(widac(A.ujecie.typ));
+  else if (p === 'wysokosc') { const q = ujecie(A.ujecie), o = A.wys && ocenWysokosc(A.wys, q.wys); mow(!A.wys ? `Trzymaj telefon około ${q.wys} centymetrów nad podłogą. Teraz nie zmierzę wysokości, bo nie widzę mebli, po których ją liczę.` : o === 'ok' ? `Wysokość jest dobra, około ${A.wys} centymetrów.` : `Telefon jest na około ${A.wys} centymetrach. ${o === 'wysoko' ? 'Opuść' : 'Podnieś'} go do ${q.wys}.`); }
   else if (p === 'auto1' || p === 'auto0') { A.auto = p === 'auto1'; $('#ap-auto').setAttribute('aria-pressed', A.auto); mow(A.auto ? 'Zdjęcie zrobi się samo, gdy kadr będzie dobry.' : 'Zrobię zdjęcie dopiero, gdy powiesz.'); }
   else if (p === 'zostalo') mow(brakiSlowami(braki(S.sesja, zSesji(S.sesja))) || (zSesji(S.sesja).some((z) => z.stan === 'czeka') ? 'Masz wszystkie miejsca. Ostatnie zdjęcia jeszcze sprawdzam.' : 'Masz komplet. Każde pomieszczenie ma dobre zdjęcie.'));
   else if (p === 'wystarczy') mow('Jeśli skończyłeś, powiedz „koniec”.');
@@ -505,7 +524,7 @@ async function wykonaj({ co: p, arg }) {
 const czas = () => (A.m?.pionowe ? 3000 : 1600); // w pionie dłużej, żeby zdjęcie nie zrobiło się samo, zanim ktoś obróci telefon
 function podpowiedz(p) {
   const t = $('#trener'); if (t.textContent !== p.t) { t.textContent = p.t; A.podOd = performance.now(); } t.className = p.ok ? 'ok' : p.mozna ? 'uw' : ''; A.stan = p;
-  if (A.glos) mowPodpowiedz(p); $('#nakladka').classList.toggle('ok', !!p.mozna); const o = A.oko ? `Kadr ${A.oko.pkt} na 100` : '', e = $('#ap-pkt'); if (e && e.textContent !== o) e.textContent = o;
+  if (A.glos) mowPodpowiedz(p); $('#nakladka').classList.toggle('ok', !!p.mozna); const o = A.oko ? `Kadr ${naSkali(A.oko.pkt)} na 100` : '', e = $('#ap-pkt'); if (e && e.textContent !== o) e.textContent = o;
   const pewny = K.czujnikZywy() || A.m?.pewne; // bez czujnika i pionów w kadrze nie wiadomo, czy jest prosto
   const zmierzone = (!W.gotowy() || (A.pomiary || []).length >= 2) && (!OKO.gotowe() || !!A.oko) && (R.gotowe() ? A.rz && (A.rz.n > 1 || !A.rz.w.length) : OKO.zepsute() || performance.now() > A.czekajDo); // najpierw wysokość i porządek, potem zdjęcie
   if (p.ok && A.auto && !A.odliczanie && pewny && zmierzone && !okno.open) { A.dobrze ||= performance.now(); if (performance.now() - A.dobrze > czas()) zrob(); } else A.dobrze = 0;
@@ -551,20 +570,47 @@ async function nastepne() {
 function miniAparatu() { const z = zSesji(S.sesja).at(-1), m = $('#ap-mini'); m.style.backgroundImage = z?.mini ? `url(${url(z.id + '-mini', z.mini)})` : ''; m.innerHTML = z ? kolko(z) : ''; m.disabled = !z; }
 // dokładne spojrzenie na polecenie: całość i dwa zbliżenia
 async function coZabrac() { if (!R.gotowe()) return null; try { return await R.obejrzyj(K.klatka(1280), A.ujecie.typ, true); } catch (e) { console.warn('rzeczy', e); return null; } }
-async function ocenaKadru() {
-  const q = ujecie(A.ujecie);
-  const zew = !POKOJE[A.ujecie.typ].wnetrze, w = await OKO.ocenBoki(K.klatka(448), zew), pkt = OKO.punkty(w.y, zew), r = await coZabrac(), rz = r ? R.zdania(r.w) : [...new Set(A.wyk.filter((z) => z.schowaj).map((z) => z.nazwa))].slice(0, 4).map((n) => `Schowaj: ${n}`);
-  const ruch = !zew && pkt < 78 && Math.abs(w.bok) > OKO.PEWNY_BOK ? `Obróć się trochę w ${w.bok > 0 ? 'prawo' : 'lewo'}` : pkt >= 74 ? 'Dobry kadr, rób zdjęcie' : pkt >= 54 ? zew ? 'Może być, ale przejdź kilka kroków w bok i porównaj' : 'Może być, ale sprawdź jeszcze inny róg' : 'Słaby kadr, zmień miejsce';
-  const wys = A.wys && ocenWysokosc(A.wys, q.wys), l = [wys === 'wysoko' ? 'Trzymaj telefon niżej.' : wys === 'nisko' ? 'Trzymaj telefon wyżej.' : '', ...rz.map((t) => t + '.'), A.m?.jasnosc < 55 ? (zew ? 'Jest za ciemno na dobre zdjęcie.' : 'Zapal wszystkie lampy.') : '', pkt < 54 ? lepszyKadr(A.ujecie.typ) : '', !rz.length && r?.dodaj ? `Możesz coś dodać. ${r.dodaj}.` : ''].filter(Boolean);
-  return { pkt, ruch, l };
+// Dlaczego taka ocena: tylko to, co naprawdę zmierzone na obrazie, od najważniejszego
+function przyczyny(r, komp) {
+  const zew = !POKOJE[A.ujecie.typ].wnetrze, l = [], q = ujecie(A.ujecie), wys = A.wys && ocenWysokosc(A.wys, q.wys), c = K.czujnikZywy();
+  for (const x of r ? R.kompozycja(r.l) : []) l.push(x.co === 'uciete' ? `${x.t}. ${x.strona ? `Obróć telefon trochę w ${x.strona < 0 ? 'lewo' : 'prawo'} albo się cofnij` : 'Cofnij się albo włącz szeroki obiektyw'}` : `${x.t}. Odsuń to albo stań obok`);
+  if (A.m?.biale > 0.1) l.push(zew ? 'Niebo jest przepalone. Stań tyłem do słońca' : A.m.bialeX > 0.38 && A.m.bialeX < 0.62 ? 'Okno jest na wprost i bardzo świeci. Lepiej mieć je z boku' : 'Okno mocno świeci i zabiera uwagę');
+  if (A.m?.jasnosc < 55) l.push(zew ? 'Jest za ciemno na dobre zdjęcie' : 'Jest ciemno. Zapal wszystkie lampy'); if (c && Math.abs(c.pitch) > 6) l.push(`Telefon jest pochylony. Celuj trochę ${c.pitch > 0 ? 'niżej' : 'wyżej'}`);
+  if (wys === 'wysoko') l.push(`Telefon jest za wysoko, na około ${A.wys} centymetrach. Opuść go do ${q.wys}`); if (wys === 'nisko') l.push(`Telefon jest za nisko, na około ${A.wys} centymetrach. Podnieś go do ${q.wys}`);
+  l.push(...(r ? R.zdania(r.w) : [])); if (!l.length && komp < 74) l.push('Nie widzę jednej konkretnej przyczyny, ale układ kadru jest przeciętny'); return l;
 }
-async function poradz() {
-  const b = $('#ap-mistrz'); b.disabled = true; b.textContent = 'Patrzę…';
+async function ocenaKadru() {
+  const zew = !POKOJE[A.ujecie.typ].wnetrze, w = await OKO.ocenBoki(K.klatka(448), zew), komp = OKO.punkty(w.y, zew), r = await coZabrac(); return { komp, pkt: naSkali(komp), r, l: przyczyny(r, komp) };
+}
+// Szuka najlepszego kadru bez ruszania się z miejsca: szeroki obiektyw patrzy na boki, a model ocenia wszystkie kadry, które tam widać.
+async function najlepszyStad() {
+  const x = A.ujecie, zew = !POKOJE[x.typ].wnetrze, ob0 = K.kamera.ob, szer = K.kamera.zoomy?.includes(0.5); A.rob = true; $('#trener').textContent = 'Patrzę na boki'; $('#trener').className = '';
+  try {
+    if (szer && ob0 !== 0.5) await ustawObiektyw(0.5); await K.ustalony(); const f = K.klatka(1280), poz = poza_(), kier = K.kierunek(), pion = f.height > f.width; if (szer && ob0 !== 0.5) ustawObiektyw(ob0);
+    const l = await sprawdz(f, poz, { zew, obiektywy: szer ? (ob0 === 0.5 ? [0.5, 1] : [1, 0.5]) : [ob0], co: 5, stop: () => ap.hidden || A.ujecie !== x }); if (!l.length || ap.hidden || A.ujecie !== x) return null;
+    const waz = (k) => k.y - (k.ob === 0.5 && ujecie(x).ob !== 0.5 ? KARA_SZER : 0), teraz = l.find((k) => !k.yaw && k.ob === ob0) || l.find((k) => !k.yaw) || l[0], naj = l.reduce((a, b) => (waz(b) > waz(a) ? b : a)), warto = naj !== teraz && naj.pkt - teraz.pkt >= 4, w = warto ? naj : teraz;
+    const r = rzut(f, poz, w.yaw, w.ob, pion ? 540 : 720, pion ? 720 : 540) || f, mini = await zPlotna(r, 720, 0.8); f.width = f.height = 0; if (ap.hidden || A.ujecie !== x) return null;
+    if (w.ob !== K.kamera.ob) await ustawObiektyw(w.ob); A.cel = { kier: kier == null ? null : (kier + w.yaw + 360) % 360, pkt: w.pkt, brzeg: Math.abs(w.yaw) >= Math.max(...l.filter((k) => k.ob === w.ob).map((k) => Math.abs(k.yaw))) && !!w.yaw }; A.celOk = false; A.oko = null; A.mowiona = '';
+    $('#cel').hidden = !warto; if (warto) { zwolnij('cel-teraz'); $('#cel img').src = url('cel-teraz', mini); } return { teraz, w, warto, mini, inny: w.ob !== ob0 };
+  } finally { A.rob = false; }
+}
+const jakUstawic = (s) => { // jedno, dwa zdania: co zrobić i co to da
+  const { teraz, w, warto, inny } = s, a = naSkali(teraz.pkt), b = naSkali(w.pkt);
+  if (!warto) return w.pkt >= 74 ? `Nie ruszaj telefonu. Kadr ma ${a} na sto, a po bokach nie widzę lepszego.` : `Kadr ma ${a} na sto, a kilkanaście stopni w lewo albo w prawo nic nie poprawi. Pokaż mi cały pokój, to znajdę lepszy.`;
+  return `${w.yaw ? `Obróć telefon w ${w.yaw > 0 ? 'prawo' : 'lewo'} o ${stopnie(w.yaw)} stopni` : 'Zostań w tym ustawieniu'}${inny ? `. Włączyłem ${w.ob === 0.5 ? 'szeroki' : 'zwykły'} obiektyw` : ''}. Będzie ${b} na sto zamiast ${a}.${A.cel?.brzeg ? ' Potem zapytaj jeszcze raz, bo dalej może być jeszcze lepiej.' : ''}`;
+};
+async function ustawKadr() { // głosem: mówi i od razu prowadzi
+  if (!OKO.gotowe()) { mow('Jeszcze wczytuję ocenę kadru. Zapytaj za chwilę.'); return; } if (!A.obraz) { mow('Poczekaj, nie mam obrazu z aparatu.'); return; }
+  await odKarty(); mow('Patrzę.', { pilne: true, pamietaj: false }); const s = await najlepszyStad(); if (ap.hidden) return; if (!s) { mow('Nie udało się sprawdzić kadru. Spróbuj jeszcze raz.'); return; }
+  A.prowadz = s.warto; A.mowiona = s.warto ? A.mowiona : 'x'; mow(jakUstawic(s), { pilne: true });
+}
+async function poradz() { // dotknięciem: to samo w okienku, z powodami
+  const b = $('#ap-mistrz'); if (A.rob) return; b.disabled = true; b.textContent = 'Patrzę…';
   try {
     if (!OKO.gotowe()) { if (!(await okoGotowe())) return; karta(false); }
-    const { pkt, ruch, l } = await ocenaKadru(); if (ap.hidden) return;
-    okno.innerHTML = `<div class="wynik" style="margin-top:0"><span class="pkt ${pkt >= 74 ? '' : pkt >= 54 ? 'sr' : 'sl'}">${pkt}</span><h2>${ruch}</h2></div>${l.length ? `<ul class="rady">${l.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}<div class="stos"><button class="glowny" data-a="zamknij">Jasne</button></div>`; okno.showModal(); if (A.glos) mow([ruch, ...l].join('. '));
-  } catch (e) { console.warn(e); dymek('Nie udało się ocenić kadru. Spróbuj jeszcze raz.'); } finally { b.disabled = false; b.textContent = 'Poradź mi'; }
+    const s = await najlepszyStad(); if (!s || ap.hidden) return; const r = await coZabrac(); if (ap.hidden) return; const l = przyczyny(r, s.teraz.pkt), pkt = naSkali(s.teraz.pkt), zd = jakUstawic(s).replace(/ na sto/g, '').replace(/(\d+) stopni/, '$1°');
+    okno.innerHTML = `<div class="wynik" style="margin-top:0"><span class="pkt ${pkt >= 75 ? '' : pkt >= 55 ? 'sr' : 'sl'}">${pkt}</span><h2>${s.warto ? 'Da się lepiej' : s.w.pkt >= 74 ? 'To jest dobry kadr' : 'Pokaż mi cały pokój'}</h2></div><p>${esc(zd)}</p>${s.warto ? `<img class="lepszy" alt="Lepszy kadr z tego samego miejsca" src="${$('#cel img').src}">` : ''}${l.length ? `<p class="szary" style="margin-bottom:6px">Co obniża ocenę:</p><ul class="rady" style="margin-top:0">${l.slice(0, 4).map((t) => `<li>${esc(t)}.</li>`).join('')}</ul>` : ''}<div class="stos"><button class="glowny" data-a="zamknij">${s.warto ? 'Prowadź mnie' : 'Jasne'}</button>${s.w.pkt < 74 ? '<button class="drugi" data-a="caly-pokoj">Pokażę cały pokój</button>' : ''}</div>`; okno.showModal(); okno.scrollTop = 0; if (A.glos) mow(jakUstawic(s));
+  } catch (e) { console.warn(e); dymek('Nie udało się ocenić kadru. Spróbuj jeszcze raz.'); } finally { b.disabled = false; b.textContent = 'Ustaw kadr'; }
 }
 const bladMistrza = (e) => { if (e.name === 'AbortError' || e.code === 'cancelled') return; dymek(e.code === 'rate_limited' ? 'Claude ma teraz za dużo pytań. Spróbuj za chwilę.' : e.code === 'not_granted' ? 'Bez Twojej zgody Claude nie zobaczy zdjęcia.' : 'Claude nie odpowiedział. Spróbuj jeszcze raz.', 4500); };
 
@@ -680,7 +726,7 @@ const AKCJE = {
   odznacz: () => { for (const x of document.querySelectorAll('.kafel')) zaznacz(x, false); dolPrzypisz(); },
   dodatkowe: async (b) => { const s = S.sesja; s.dodatkowe = { ...s.dodatkowe, [b.dataset.k]: (s.dodatkowe?.[b.dataset.k] || 0) + 1 }; await DB.zapisz('sesje', s.id, s).catch(() => {}); rysuj(false); },
   asystent: () => { A.glos = !A.glos; $('#ap-glos').setAttribute('aria-pressed', A.glos); if (A.glos) { K.kamera.odmowa = false; ASY.odblokuj(); wlaczAsystenta(true); } else { ASY.zamilknij(); ASY.wylacz(); A.auto = pamiec.get('auto') !== '0'; $('#ap-auto').setAttribute('aria-pressed', A.auto); dymek('Asystent wyłączony', 1800); } if (!$('#karta').hidden && $('#karta .kar-x')) karta(true, true); },
-  polecenia: () => oknoPolecen(), lektor: (b) => { MOWA.wybierz(b.dataset.k); for (const x of okno.querySelectorAll('[data-a=lektor]')) x.setAttribute('aria-pressed', x === b); ASY.odblokuj(); mow(`Cześć, tu ${MOWA.LEKTORZY[MOWA.jaki()]}. Kadr jest dobry, możesz robić zdjęcie.`, { pilne: true, pamietaj: false }); MOWA.wczytaj(); }, pomin: () => nastepnePominiete(), koniec: zamknijAparat,
+  'caly-pokoj': () => { okno.close(); return obchod(); }, polecenia: () => oknoPolecen(), lektor: (b) => { MOWA.wybierz(b.dataset.k); for (const x of okno.querySelectorAll('[data-a=lektor]')) x.setAttribute('aria-pressed', x === b); ASY.odblokuj(); mow(`Cześć, tu ${MOWA.LEKTORZY[MOWA.jaki()]}. Kadr jest dobry, możesz robić zdjęcie.`, { pilne: true, pamietaj: false }); MOWA.wczytaj(); }, pomin: () => nastepnePominiete(), koniec: zamknijAparat,
   start: () => { S.sesja = null; idz('start'); }, sesja: (b) => { S.sesja = S.sesje.find((s) => s.id === b.dataset.id) || S.sesja; S.zdjecie = null; idz('sesja'); },
   nowa: () => { S.nowa = { nazwa: '', rodzaj: 'mieszkanie', pokoje: { ...RODZAJE.mieszkanie.start } }; idz('nowa'); }, zmien: () => { S.nowa = structuredClone(S.sesja); idz('nowa'); },
   rodzaj: (b) => { S.nowa.rodzaj = b.dataset.k; S.nowa.pokoje = { ...RODZAJE[b.dataset.k].start }; rysuj(false); },
@@ -714,6 +760,7 @@ $('#trener').addEventListener('click', () => { if (!A.obraz) { A.proba = 0; A.mo
   rysujStart(); await DB.otworz();
   S.sesje = await DB.wszystkie('sesje'); for (const z of await DB.wszystkie('zdjecia')) { z.klucz = z.klucz?.replace(/-[a-z]+$/, '-1') ?? null; S.zdjecia.set(z.id, z); if (z.stan === 'czeka') kolejka.push(z.id); }
   await rozdziel();
+  for (const z of S.zdjecia.values()) { const k = z.ocena?.czesci?.Kompozycja; if (z.stan === 'gotowe' && k !== undefined && z.skala !== 2) { z.technika = Math.max(0, Math.min(100, 2 * z.ocena.pkt - k)); z.ocena.pkt = razem(k, z.technika); z.skala = 2; DB.zapisz('zdjecia', z.id, z).catch(() => {}); } } // dawniej kompozycja ważyła tylko połowę
   for (const z of S.zdjecia.values()) if (z.stan === 'gotowe' && z.ocena?.rady?.some((r) => r.startsWith('Zdjęcie jest pionowe'))) { z.miara = null; z.stan = 'czeka'; kolejka.push(z.id); } // dawniej pion obniżał ocenę
   const wroc = pamiec.get('wroc') || '', [sid] = wroc.split('|'); S.sesja = S.sesje.find((s) => s.id === sid) || null; pamiec.set('wroc', '');
   if (S.sesja) { idz('sesja'); dymek('Aparat ma już zgodę. Dotknij złotego przycisku na dole.', 5000); } else idz('start');

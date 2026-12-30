@@ -146,3 +146,5 @@ html.bok { --g: 0px; --d: 0px; --l: env(safe-area-inset-top, 0px); --p: env(safe
 html.bok #aparat { inset: auto; left: 50%; top: 50%; width: 100vh; height: 100vw; transform: translate(-50%, -50%) rotate(var(--obr)); }
 html.bok .wizjer { container-type: size; } html.bok .wizjer video { position: absolute; left: 50%; top: 50%; width: 100cqh; height: 100cqw; transform: translate(-50%, -50%) rotate(calc(-1 * var(--obr))); }
 html.bok dialog:not(.t-pelny) { position: fixed; inset: auto; left: 50%; top: 50%; margin: 0; width: min(620px, 86vh); max-width: none; max-height: 94vw; padding: 20px; border-radius: 26px; transform: translate(-50%, -50%) rotate(var(--obr)); }
+
+.lepszy { width: 100%; max-height: 34vh; object-fit: contain; border-radius: 14px; display: block; margin: 4px 0 14px; } html.bok .lepszy { max-height: 40vw; }

@@ -1,5 +1,5 @@
 """Składa mały model poleceń dla Kadr AM: z vosk-model-small-pl-0.22 zostaje model dźwięku, a zamiast słownika całego języka jest gotowy graf samych poleceń."""
-TEKSTY='/home/claude/test/rozumie[234].txt'
+TEKSTY='/home/claude/test/rozumie[2345].txt'
 import kaldifst as kf,glob,sys,os,shutil,math,re,struct
 S='mod/vosk-model-small-pl-0.22';OUT=sys.argv[1] if len(sys.argv)>1 else 'kadr-pl';UNK=float(sys.argv[2]) if len(sys.argv)>2 else 3.0;SK=float(os.environ.get('SK','.6'));ILE=int(sys.argv[3]) if len(sys.argv)>3 else 3000
 POK={'salon':'salon;salonu','aneks':'aneks;aneks kuchenny;aneksu','kuchnia':'kuchnia;kuchni;kuchnię','sypialnia':'sypialnia;sypialni;sypialnię','dzieciecy':'pokój dziecka;pokoju dziecka','gabinet':'gabinet;gabinetu','lazienka':'łazienka;łazienki;łazienkę','wc':'toaleta;toalety;toaletę','przedpokoj':'przedpokój;przedpokoju;korytarz;korytarza','garderoba':'garderoba;garderoby;garderobę','balkon':'balkon;balkonu;taras;tarasu','widok':'widok z okna','elewacja':'budynek;budynku;elewacja;elewacji','ogrod':'ogród;ogrodu','dzialka':'działka;działki;działkę','lokal':'lokal;lokalu','klatka':'klatka schodowa;klatki schodowej','garaz':'garaż;garażu'}

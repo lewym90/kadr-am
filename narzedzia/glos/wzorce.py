@@ -1,6 +1,6 @@
 """Składa js/wzorce.js: przykłady zdań dla każdego polecenia (z szablonów i ręcznych list). Aplikacja porównuje z nimi zdania, których nie złapały reguły."""
 import sys,json,random,zdania as z,collections
-K=['zdjecie','za','powtorz','kolejne','dalej','wstecz','pokoj','szeroki','zwykly','ocen','rzeczy','obchod','wystarczy','start','podglad','cicho','mow','powiedz','koniec','pomoc','auto1','auto0','zostalo','stop','usun','gdzie']
+K=['zdjecie','za','powtorz','kolejne','dalej','wstecz','pokoj','szeroki','zwykly','ocen','rzeczy','obchod','wystarczy','start','podglad','cicho','mow','powiedz','koniec','pomoc','auto1','auto0','zostalo','stop','usun','gdzie','ustaw','obchod','dlaczego','wysokosc','widac']
 D=collections.defaultdict(set)
 for k,(w,L) in zip(K,z.R):
     if k in('za','pokoj'):continue
