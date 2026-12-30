@@ -14,6 +14,7 @@ import { zip } from './zip.js';
 import { wybierzZdjecia } from './wybor.js';
 import * as ASY from './asystent.js';
 import * as MOWA from './mowa.js';
+import { odcien, wspolny } from './biel.js';
 import { test } from './test.js';
 import { foto, odNowa } from './foto.js';
 
@@ -149,8 +150,8 @@ async function miel() {
     try {
       const org = await DB.wez('pliki', z.id + '-org'), i = await rozkoduj(org, BOK); z.W = i.W; z.H = i.H;
       if (!z.miara) { await pomiar(z, org); }
-      const w = await praca.zrob('obrob', { data: i.data, width: i.width, height: i.height }, { ...z.ust, wnetrze: wnetrze(z) });
-      z.par = { obrot: w.par.obrot, piony: w.par.piony };
+      const w = await praca.zrob('obrob', { data: i.data, width: i.width, height: i.height }, { ...z.ust, wnetrze: wnetrze(z), ton: z.ton });
+      z.par = { obrot: w.par.obrot, piony: w.par.piony }; z.odcien = w.odcien || null;
       const b = await jpeg(w, 1e9, 0.93); await DB.zapisz('pliki', z.id + '-wyn', b);
       z.mini = await zmniejszBlob(b, 480, 0.82); zwolnij(z.id + '-wyn'); zwolnij(z.id + '-mini'); await ocenGotowe(z); z.stan = 'gotowe'; delete z.blad;
     } catch (e) { z.stan = 'blad'; z.blad = e.message || 'Spróbuj jeszcze raz.'; }
@@ -161,7 +162,15 @@ async function miel() {
     if (S.widok === 'przypisz') { const k = $(`.kafel[data-id="${z.id}"]`); if (k) k.style.cssText = tloKafla(z); }
     if (!ap.hidden) { miniAparatu(); poWyniku(z); }
   }
-  mieli = false;
+  mieli = false; for (const s of new Set([...S.zdjecia.values()].map((z) => z.sesja))) wyrownajKolory(s);
+}
+// Po sesji wszystkie wnętrza dostają wspólny odcień bieli. Czeka na zamknięcie aparatu, bo dopiero wtedy wiadomo, jak wygląda całość.
+async function wyrownajKolory(sid) {
+  if (mieli || kolejka.length || !ap.hidden) return; const l = [...S.zdjecia.values()].filter((z) => z.sesja === sid && z.stan === 'gotowe' && z.mini && wnetrze(z)); if (l.length < 3) return;
+  for (const z of l) if (z.odcien === undefined) try { const c = zPlotnaObraz(await obraz(z.mini)); z.odcien = odcien(c.getContext('2d').getImageData(0, 0, c.width, c.height)); c.width = c.height = 0; } catch { z.odcien = null; } // zdjęcia zrobione starszą wersją
+  if (mieli || kolejka.length || !ap.hidden) return; const t = wspolny(l.map((z) => z.odcien)), d = l.filter((z, i) => { const n = t[i] || { a: 0, b: 0 }, b = z.ton || { a: 0, b: 0 }; if (Math.hypot(n.a - b.a, n.b - b.b) < 1.5) return false; z.ton = n; return true; });
+  if (!d.length) return; if (S.sesja?.id === sid && S.widok !== 'start') dymek(`Wyrównuję kolory: ${d.length} ${odm(d.length, 'zdjęcie', 'zdjęcia', 'zdjęć')}`, 4000);
+  for (const z of d) { z.stan = 'czeka'; z.poObrobce = false; kolejka.push(z.id); } if (['sesja', 'zdjecie', 'start'].includes(S.widok)) rysuj(false); miel();
 }
 async function pomiar(z, org) {
   const sr = await rozkoduj(org, 1536), ostrosc = ostroscPelna(sr), c = document.createElement('canvas'); c.width = sr.width; c.height = sr.height; c.getContext('2d').putImageData(new ImageData(sr.data, sr.width, sr.height), 0, 0);
@@ -278,7 +287,7 @@ function brakAparatu(e) {
   const odm_ = e.name === 'NotAllowedError' || e.name === 'SecurityError';
   okno.innerHTML = `<h2>${odm_ ? 'Aparat jest tu zablokowany' : 'Nie widzę aparatu'}</h2><p>${window.claude ? 'W aplikacji Claude aparat na żywo nie działa. Otwórz tę stronę w Safari i zezwól na aparat.' : 'Zezwól na aparat w Safari: przycisk po lewej stronie adresu, potem Ustawienia witryny.'}</p><p>Możesz też zrobić zdjęcia zwykłym Aparatem i je wgrać. Rozpoznam pokoje, obrobię i ocenię tak samo.</p><div class="stos"><button class="glowny" data-a="wgraj">Wgraj zdjęcia z Aparatu</button><button class="drugi" data-a="zamknij">Zamknij</button></div>`; okno.showModal();
 }
-function zamknijAparat() { A.skan?.stop('anuluj'); ap.classList.remove('skan'); A.rob = false; clearTimeout(A.petla); cancelAnimationFrame(A.raf); A.zapytanie?.abort(); K.wylacz(); A.blok?.release?.().catch(() => {}); clearInterval(A.odliczanie); A.odliczanie = 0; A.glos = false; ASY.zamilknij(); ASY.wylacz(); ap.hidden = true; $('#stop-klatka').hidden = true; clearInterval(straz); ciemnyEkran(false); D.hidden = true; document.body.style.overflow = ''; pamiec.set('wroc', ''); sprzatnijProby(S.sesja); idz('sesja'); }
+function zamknijAparat() { A.skan?.stop('anuluj'); ap.classList.remove('skan'); A.rob = false; clearTimeout(A.petla); cancelAnimationFrame(A.raf); A.zapytanie?.abort(); K.wylacz(); A.blok?.release?.().catch(() => {}); clearInterval(A.odliczanie); A.odliczanie = 0; A.glos = false; ASY.zamilknij(); ASY.wylacz(); ap.hidden = true; $('#stop-klatka').hidden = true; clearInterval(straz); ciemnyEkran(false); D.hidden = true; document.body.style.overflow = ''; pamiec.set('wroc', ''); sprzatnijProby(S.sesja); idz('sesja'); wyrownajKolory(S.sesja.id); }
 // iPhone rozmywa górny pasek kolorem strony, więc przy aparacie strona też jest czarna
 const ciemnyEkran = (tak) => { document.documentElement.classList.toggle('ciemny', tak); if (!tak) document.documentElement.classList.remove('bok', 'odwr'); $('meta[name=theme-color]').content = tak ? '#000000' : '#F5F3F1'; };
 const nowyKadr = () => { A.stan = null; A.wyk = []; A.wys = null; A.pomiary = []; A.dobrze = 0; A.oko = A.naj = null; A.okoOd = 0; A.rz = null; A.rzOd = 0; A.rzBylo = new Map(); };
