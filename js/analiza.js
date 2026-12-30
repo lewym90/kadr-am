@@ -62,9 +62,7 @@ export function ocen(m, { wykryte = [], porzadek = null, wnetrze = true, ob = 1,
   };
   const wagi = { 'Światło': 25, 'Okna i jasne miejsca': 20, 'Proste ściany': 20, 'Ostrość': 20, 'Porządek': 15 };
   let pkt = 0; for (const k in cz) pkt += cz[k] * wagi[k];
-  if (m.pionowe) pkt -= 25;
   const rady = [];
-  if (m.pionowe) rady.push([1, 'Zdjęcie jest pionowe. Portale je przytną, więc zrób je poziomo.']);
   if (ludzie) rady.push([0.95, 'W kadrze jest człowiek albo jego odbicie.']);
   if (cz['Ostrość'] < 0.45) rady.push([0.9, 'Zdjęcie wygląda na nieostre. Powtórz, opierając łokcie o tułów albo telefon o statyw.']);
   if (cz['Światło'] < 0.5 && m.jasnosc < 150) rady.push([0.8, wnetrze ? 'Jest ciemno. Zapal wszystkie lampy i odsłoń okna.' : 'Jest ciemno. Wróć przy lepszym świetle.']);
@@ -79,7 +77,6 @@ export function ocen(m, { wykryte = [], porzadek = null, wnetrze = true, ob = 1,
 // Trener na żywo: jedna, najważniejsza podpowiedź. { t: tekst, ok: można robić, st: waga }
 export function trener(s) {
   const { m, czujnik, wykryte = [], ludzie = '', sprawdzam = false, porzadek = null, ob = 1, wnetrze = true, ruch = 0, wys = null } = s;
-  if (czujnik ? !czujnik.poziomo : m.pionowe) return { t: 'Obróć telefon na bok', co: 'obrot' };
   const zObrazu = !czujnik && m.pewne;
   const roll = czujnik ? czujnik.roll : zObrazu ? -m.obrot : 0;
   const pitch = czujnik ? czujnik.pitch : zObrazu ? pochylenie(m.piony, m.W || 4, m.H || 3, ob) : 0;

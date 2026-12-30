@@ -29,13 +29,15 @@ export function punkty(y, zew = false) {
   for (let i = 1; i < PROGI.length; i++) if (y <= PROGI[i][0]) { const [a, p] = PROGI[i - 1], [b, q] = PROGI[i]; return Math.round(Math.max(0, p + (q - p) * (y - a) / (b - a))); }
   return 100;
 }
-export async function ocen(c, zew = false) { const [y] = await wyslij(zew ? 'ocen-zew' : 'ocen', [wytnij(c)]); return y; }
+// model uczył się na zdjęciach poziomych i ten sam pokój w pionie ocenia o tyle niżej (zmierzone na 90 zdjęciach)
+const PION = 0.7, zaPion = (c, zew) => (!zew && c.height > c.width ? PION : 0);
+export async function ocen(c, zew = false) { const [y] = await wyslij(zew ? 'ocen-zew' : 'ocen', [wytnij(c)]); return y + zaPion(c, zew); }
 // → { y, odcisk }: ocena i opis obrazu do porównywania zdjęć
-export async function ocenZOdciskiem(c, zew = false) { const [r] = await wyslij(zew ? 'odcisk-zew' : 'odcisk', [wytnij(c)]); return r; }
+export async function ocenZOdciskiem(c, zew = false) { const [r] = await wyslij(zew ? 'odcisk-zew' : 'odcisk', [wytnij(c)]); return { ...r, y: r.y + zaPion(c, zew) }; }
 // → { y: ocena kadru, bok: dodatni, gdy lepsza jest prawa strona }
 export async function ocenBoki(c, zew = false) {
   const t = performance.now(), [y, l, p] = await wyslij(zew ? 'ocen-zew' : 'ocen', [wytnij(c), wytnij(c, 0, 0.125, 0.75), wytnij(c, 0.25, 0.125, 0.75)]);
-  oko.ms = (performance.now() - t) / 3; return { y, bok: p - l };
+  oko.ms = (performance.now() - t) / 3; return { y: y + zaPion(c, zew), bok: p - l };
 }
 export const PEWNY_BOK = 1; // powyżej tej różnicy model w teście wskazywał dobrą stronę w ponad 90% przypadków
 

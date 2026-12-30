@@ -18,6 +18,7 @@
 <body>
 <main id="ekran"></main>
 <section id="aparat" hidden aria-label="Aparat">
+  <canvas id="ap-tlo" width="1" height="1" aria-hidden="true"></canvas>
   <div class="wizjer">
     <video id="video" playsinline muted autoplay></video>
     <canvas id="stop-klatka" hidden></canvas>
@@ -39,7 +40,7 @@
       <button id="spust" aria-label="Zrób zdjęcie"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="39" class="tor"/><circle cx="42" cy="42" r="39" class="luk" pathLength="100"/></svg><i></i></button>
       <button class="szklo okr" id="ap-auto" aria-pressed="true">Auto</button>
     </div>
-    <div class="ap-pas"><button class="szklo" id="ap-mistrz" hidden>Poradź mi</button><button class="szklo" id="ap-pomin">Pomiń</button></div>
+    <button class="szklo" id="ap-mistrz" hidden>Poradź mi</button>
   </footer>
   <div class="skan-dol"><div id="skan-ile" aria-hidden="true"></div><button class="glowny" id="skan-ok">Pokazałem wszystko</button><button class="lacze jasne" id="skan-nie">Anuluj</button></div>
   <div id="karta" hidden></div>

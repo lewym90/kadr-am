@@ -65,7 +65,7 @@ export function zycie() {
 }
 function ustalZoomy() {
   const z = zakres(kamera.tor); kamera.zakres = z;
-  kamera.zoomy = [0.5, 1, 2, 5].filter((v) => v === 1 || (z ? v >= z.min - 0.01 && v <= z.max : v === 0.5 && kamera.ultra));
+  kamera.zoomy = [0.5, 1, 2].filter((v) => v === 1 || (z ? v >= z.min - 0.01 && v <= z.max : v === 0.5 && kamera.ultra));
 }
 export async function obiektyw(v) {
   if (!kamera.tor || !kamera.zoomy.includes(v) || v === kamera.ob) return;

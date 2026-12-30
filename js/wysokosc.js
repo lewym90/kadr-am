@@ -5,12 +5,12 @@ const TYPOWE = { chair: [88, 1], couch: [84, 0.5] };
 const zasloniete = (q, w) => w.some((t) => t.co === 'dining table' && t.y + t.h > q.y + q.h + 0.01 && t.x < q.x + q.w && t.x + t.w > q.x && t.y < q.y + q.h);
 // wykryte: ułamki kadru; hor: położenie horyzontu w ułamku wysokości kadru.
 // → { cm, pewna } — pewna tylko, gdy zgadzają się co najmniej dwa meble
-export function zMebli(wykryte, hor = 0.5) {
+export function zMebli(wykryte, hor = 0.5, pion = false) {
   const l = [];
   for (const q of wykryte) {
     const t = TYPOWE[q.co], dol = q.y + q.h; if (!t || q.pewnosc < 0.5) continue;
     if (dol > 0.97 || q.y < 0.02 || q.x < 0.01 || q.x + q.w > 0.99 || q.h < 0.09 || dol < hor + 0.08) continue; // ucięty, za mały albo nad horyzontem
-    if (q.co === 'chair' && (q.h * 3) / (q.w * 4) < 1.2) continue; // samo oparcie, fotel albo grupa krzeseł
+    if (q.co === 'chair' && (pion ? (q.h * 4) / (q.w * 3) : (q.h * 3) / (q.w * 4)) < 1.2) continue; // samo oparcie, fotel albo grupa krzeseł
     if (zasloniete(q, wykryte)) continue;
     const cm = t[0] * (dol - hor) / q.h; if (cm >= 50 && cm <= 220) l.push({ co: q.co, cm, waga: t[1] * q.pewnosc });
   }
@@ -23,4 +23,6 @@ export function zMebli(wykryte, hor = 0.5) {
 // ocena względem celu → 'wysoko' | 'nisko' | 'ok'; tolerancja obejmuje niedokładność samego pomiaru
 export const TOLERANCJA = 20;
 export const ocenWysokosc = (cm, cel) => (cm > cel + TOLERANCJA ? 'wysoko' : cm < cel - TOLERANCJA ? 'nisko' : 'ok');
-export const horyzont = (pitch, ob) => 0.5 + Math.tan(pitch * Math.PI / 180) * (ob <= 0.6 ? 0.5 : 0.92 * ob);
+// ogniskowa w wysokościach kadru; pionowy kadr jest wyższy, więc ta sama ogniskowa to mniejsza jego część
+export const ogniskowa = (ob, pion) => (ob <= 0.6 ? 0.5 : 0.92 * ob) * (pion ? 0.75 : 1);
+export const horyzont = (pitch, ob, pion = false) => 0.5 + Math.tan(pitch * Math.PI / 180) * ogniskowa(ob, pion);

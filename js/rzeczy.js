@@ -91,8 +91,10 @@ const wycinek = (c, q, m) => { const x = Math.max(0, q.x - q.w * m), y = Math.ma
 // dokladnie: drugi raz ogląda lewą i prawą część z bliska, więc widzi też małe rzeczy
 export async function obejrzyj(c, typ = '', dokladnie = false) {
   let l = await szukaj(c);
-  if (dokladnie) for (const x of [0, 0.4]) for (const q of await szukaj(c, x, 0.2, 0.6, 0.6 + 0.2)) { // brzegi wycinka tną przedmioty, więc takie pomijamy
-    if ((x && q.x < x + 0.01) || (!x && q.x + q.w > 0.59) || q.y < 0.21) continue; const s = l.find((r) => ((r.k < 1000 && q.k < 1000) || r.k === q.k) && iou(r, q) > 0.45 || (r.k === q.k && pokrycie(q, r) > 0.7)); if (!s) l.push(q); else if (q.p > s.p + 0.1) Object.assign(s, { k: q.k, p: q.p });
+  // pionowe zdjęcie model dostaje ściśnięte i gubi co trzecią rzecz, więc ogląda je jeszcze w trzech poziomych pasach
+  const pion = c.height > c.width, pas = 0.75 * c.width / c.height, wycinki = pion ? [0, (1 - pas) / 2, 1 - pas].map((y) => [0, y, 1, pas]) : dokladnie ? [[0, 0.2, 0.6, 0.8], [0.4, 0.2, 0.6, 0.8]] : [];
+  for (const [x, y, b, h] of wycinki) for (const q of await szukaj(c, x, y, b, h)) { // brzegi wycinka tną przedmioty, więc takie pomijamy
+    if ((x && q.x < x + 0.01) || (x + b < 0.99 && q.x + q.w > x + b - 0.01) || (y && q.y < y + 0.01) || (y + h < 0.99 && q.y + q.h > y + h - 0.01)) continue; const s = l.find((r) => ((r.k < 1000 && q.k < 1000) || r.k === q.k) && iou(r, q) > 0.45 || (r.k === q.k && pokrycie(q, r) > 0.7)); if (!s) l.push(q); else if (q.p > s.p + 0.1) Object.assign(s, { k: q.k, p: q.p });
   }
   const stanem = {}, sedes = l.filter((q) => q.k === K.sedes && q.p > 0.6 && pole(q) > 0.008).sort((a, b) => pole(b) - pole(a))[0], loz = l.filter((q) => q.k === K.lozko && q.p > 0.6 && pole(q) > 0.05).sort((a, b) => pole(b) - pole(a))[0];
   // człowiek w pokoju sięga poniżej linii wzroku; „człowiek” w całości powyżej niej, poza lustrem, to ekran albo plakat
