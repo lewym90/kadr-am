@@ -1,4 +1,4 @@
-// Wypisuje wszystkie kwestie, które może powiedzieć asystent. Każda dostaje własne nagranie; dłuższe zdania aplikacja składa z kawałków.
+// Wypisuje do glos/kwestie.json zdania, które telefon pobiera zawczasu. Kawałki z przecinkiem służą tylko bez zasięgu, gdy zdania jeszcze nie ma w telefonie.
 import fs from 'fs';
 globalThis.document = { createElement: () => ({ getContext: () => null }) };
 const { POKOJE } = await import('../../js/ujecia.js'), { RZECZY, POZA } = await import('../../js/rzeczy.js');
@@ -20,7 +20,10 @@ for (const t of ['ręcznik z grzejnika,', 'ściereczkę z grzejnika,', 'ścierec
 for (const t of ['jest słabe', 'jest nieostre', 'jest za ciemne', 'ma słaby kadr', 'ma przepalone okna', 'jest krzywe', 'pokazuje bałagan']) daj(`zdjęcie ${t}, powtórz je.`);
 for (const r of ['prawo', 'lewo']) { for (const j of ['mocno ', 'lekko ', '']) daj(`Obróć się ${j}w ${r}.`); daj(`Obróć się trochę w ${r}.`); }
 for (const n of ['samochód', 'motocykl']) daj(`Poczekaj, aż ${n} odjedzie, albo stań tak, żeby go nie było widać.`);
-const J = ['zero', 'jeden', 'dwa', 'trzy', 'cztery', 'pięć', 'sześć', 'siedem', 'osiem', 'dziewięć', 'dziesięć', 'jedenaście', 'dwanaście', 'trzynaście', 'czternaście', 'piętnaście', 'szesnaście', 'siedemnaście', 'osiemnaście', 'dziewiętnaście'], D = ['', '', 'dwadzieścia', 'trzydzieści', 'czterdzieści', 'pięćdziesiąt', 'sześćdziesiąt', 'siedemdziesiąt', 'osiemdziesiąt', 'dziewięćdziesiąt'];
-const licz = (n) => (n === 100 ? 'sto' : n < 20 ? J[n] : [D[n / 10 | 0], n % 10 ? J[n % 10] : ''].filter(Boolean).join(' '));
-for (let n = 0; n <= 100; n++) { if (n < 13 || [15, 20, 25, 30].includes(n)) W.set(String(n), `${licz(n)}`); W.set(`${n} na 100`, `${licz(n)} na sto.`); } W.set('dwie', 'dwie'); for (let n = 2; n <= 10; n++) for (const s of ['sekundy', 'sekund']) if ((s === 'sekundy') === (n < 5)) W.set(`${n === 2 ? 'dwie' : J[n]} ${s}`, `${n === 2 ? 'dwie' : J[n]} ${s}.`);
-fs.writeFileSync(process.argv[2], JSON.stringify([...W], null, 0)); console.log(W.size);
+for (let n = 0; n <= 100; n++) { if (n < 21 || n % 5 === 0) daj(`${n}`); daj(`${n} na sto.`); } daj('dwie');
+const L = ['', '', 'dwie', 'trzy', 'cztery', 'pięć', 'sześć', 'siedem', 'osiem', 'dziewięć', 'dziesięć']; for (let n = 2; n <= 10; n++) for (const p of ['', 'Dobrze, ']) daj(`${p}${L[n]} ${n < 5 ? 'sekundy' : 'sekund'}.`); for (const n of [15, 20, 30]) daj(`Dobrze, ${n} sekund.`);
+for (const l of [RZECZY, POZA]) for (const r of l) daj(`Zabierz ${r[2]}.`); for (const t of ['naczynia', 'butelki', 'kosmetyki', 'ręcznik z grzejnika', 'ściereczkę z grzejnika']) daj(`Zabierz ${t}.`);
+for (const r of ['prawo', 'lewo']) for (const j of ['mocno ', 'lekko ', '']) daj(`Obróć się ${j}w ${r}, tam było lepiej.`);
+for (const n of ['Marek', 'Zofia']) daj(`Cześć, tu ${n}.`); daj('Kadr jest dobry, możesz robić zdjęcie.');
+const kropka = (t) => (/[.?!,:…]$/.test(t) || !/ /.test(t) ? t : `${t}.`);
+fs.writeFileSync(process.argv[2], JSON.stringify([...W.values()].map(kropka))); console.log(W.size);

@@ -13,6 +13,7 @@ import { horyzont, ocenWysokosc, zMebli } from './wysokosc.js';
 import { zip } from './zip.js';
 import { wybierzZdjecia } from './wybor.js';
 import * as ASY from './asystent.js';
+import * as MOWA from './mowa.js';
 import { test } from './test.js';
 import { foto, odNowa } from './foto.js';
 
@@ -433,11 +434,13 @@ function napisWysokosci() {
 // ---------- asystent głosowy ----------
 async function wlaczAsystenta(teraz = false) { // z asystentem zdjęcie robi się na polecenie, żeby nie wyszło w trakcie poprawiania poduszek
   A.auto = false; $('#ap-auto').setAttribute('aria-pressed', 'false'); if (teraz) dymek('Włączam asystenta', 2500);
-  const ok = await ASY.sluchaj(); if (ap.hidden || !A.glos) return;
+  const ok = await ASY.sluchaj(); if (ap.hidden || !A.glos) return; nagrajMiejsca();
   if (ok) { if (teraz || !pamiec.get('asystent')) { pamiec.set('asystent', '1'); mow('Powiedz „Hej Kadr”, a potem, co mam zrobić.'); } }
   else if (ASY.asystent.stan === 'bez mikrofonu') { dymek('Nie mam zgody na mikrofon, więc tylko mówię. Zezwól na mikrofon i włącz asystenta jeszcze raz.', 7000); }
   else if (ASY.asystent.stan === 'bez modelu') { mow('Mówię, ale nie słyszę poleceń.'); dymek('Nie wczytał się model mowy. Połącz się raz z internetem i włącz asystenta ponownie.', 7000); }
 }
+// zdania z nazwami miejsc z tej nieruchomości pobierają się zawczasu, żeby na miejscu nie trzeba było na nie czekać
+const nagrajMiejsca = () => MOWA.wczytaj().then(() => { const n = [...new Set(listaUjec(S.sesja).map((x) => [x.pokoj, x.q.nazwa].join('|')))].map((t) => t.split('|')), p = [...new Set(n.map(([a]) => a))]; return MOWA.przygotuj([...p.flatMap((x) => [`${x}.`, `Powtarzamy: ${x}.`, `Kolejne zdjęcie: ${x}.`, `Usunąć ostatnie zdjęcie, ${x}?`]), ...n.map(([a, b]) => `Teraz: ${a}${b ? `, ${b.toLowerCase()}` : ''}.`)]); }).catch(() => {});
 function stanAsystenta() {
   const e = $('#ap-slucham'), a = ASY.asystent; e.hidden = !A.glos || a.stan === 'brak'; e.className = a.stan === 'slucha' && !a.mowi && ASY.czuwa() ? 'on' : '';
   const t = a.stan === 'laduje' ? 'Włączam słuchanie…' : a.stan !== 'slucha' ? 'Tylko mówię' : a.mowi ? 'Mówię. Dotknij, żeby przerwać' : ASY.czuwa() ? (a.slysze ? `Słucham. Ostatnio: „${a.slysze}”` : 'Słucham, mów') : 'Powiedz „Hej Kadr”'; if (e.textContent !== t) e.textContent = t;
@@ -453,7 +456,7 @@ function poWyniku(z) { // po obróbce odzywa się tylko wtedy, gdy zdjęcie wart
   else if (punkty(z) < 60 || nieostre) mow(`To ostatnie zdjęcie wyszło słabo${r ? `. ${r}` : ''}. Powiedz „jeszcze raz”, żeby je powtórzyć.`);
 }
 const POMOC = [['Zrób zdjęcie', '„cyknij fotkę”, „zdjęcie za siedem sekund”'], ['Jeszcze raz', '„powtórz to zdjęcie”, „zrób jeszcze jedno”, „usuń ostatnie”'], ['Co zabrać?', 'mówię, co psuje kadr'], ['Oceń kadr', '„jak to wygląda?”, „co poprawić?”'], ['Szukaj ujęcia', 'obracasz telefon, a ja wybieram kadr; „wystarczy” kończy'], ['Dalej', '„pomiń ten pokój”, „wróć”, „teraz kuchnia”'], ['Szerzej, bliżej', 'zmienia obiektyw'], ['Czego brakuje?', 'sprawdzam komplet przed wyjściem'], ['Poczekaj', 'przerywa odliczanie'], ['Prowadź mnie', 'mówię rady na bieżąco; „cisza” to wyłącza'], ['Koniec', 'zamyka aparat']];
-function oknoPolecen() { okno.innerHTML = `<h2>Mów do mnie normalnie</h2><p class="szary">Zacznij od „Hej Kadr”, a potem powiedz, co mam zrobić. Bez tego hasła nie reaguję i się nie odzywam. Przykłady:</p><dl class="polecenia">${POMOC.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><div class="stos"><button class="glowny" data-a="zamknij">Rozumiem</button></div>`; if (!okno.open) okno.showModal(); okno.scrollTop = 0; }
+function oknoPolecen() { okno.innerHTML = `<h2>Mów do mnie normalnie</h2><p class="szary">Zacznij od „Hej Kadr”, a potem powiedz, co mam zrobić. Bez tego hasła nie reaguję i się nie odzywam. </p><p class="szary" style="margin:14px 0 8px">Kto ma mówić? Dotknij, żeby posłuchać.</p><div class="chipy trzy">${Object.entries(MOWA.LEKTORZY).map(([k, n]) => `<button class="chip" data-a="lektor" data-k="${k}" aria-pressed="${MOWA.jaki() === k}">${n}</button>`).join('')}</div><p class="szary" style="margin-top:18px">Przykłady poleceń:</p><dl class="polecenia">${POMOC.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><div class="stos"><button class="glowny" data-a="zamknij">Rozumiem</button></div>`; if (!okno.open) okno.showModal(); okno.scrollTop = 0; }
 const odKarty = async () => { if (okno.open) okno.close(); if (!$('#karta').hidden) { karta(false); K.czujniki(); await new Promise((r) => setTimeout(r, 900)); } };
 async function doUjecia(x) { A.ujecie = x; nowyKadr(); await ustawObiektyw(); await odKarty(); karta(false); }
 const ILE_SEK = ['', '', 'dwie', 'trzy', 'cztery', 'pięć', 'sześć', 'siedem', 'osiem', 'dziewięć', 'dziesięć'];
@@ -488,7 +491,7 @@ async function wykonaj({ co: p, arg }) {
   else if (p === 'powtorz') { if (!A.ostatnie) { mow('Nie ma jeszcze czego powtarzać.'); return; } await doUjecia(A.ostatnie); mow(`Powtarzamy: ${A.ostatnie.pokoj}. Ustaw kadr i powiedz „zrób zdjęcie”.`); }
   else if (p === 'kolejne') { const kp = (A.ostatnie || A.ujecie).kp, k = nowaProba(S.sesja, kp), x = listaUjec(S.sesja).find((q) => q.klucz === k); await doUjecia(x); mow(`Kolejne zdjęcie: ${x.pokoj}. Ustaw kadr i powiedz „zrób zdjęcie”.`); }
   else if (p === 'szeroki' || p === 'zwykly') { const v = p === 'szeroki' ? 0.5 : 1; if (!K.kamera.zoomy?.includes(v)) { mow('Ten obiektyw nie jest dostępny.'); return; } await ustawObiektyw(v); A.oko = null; mow(v < 1 ? 'Szeroki obiektyw.' : 'Zwykły obiektyw.'); }
-  else if (p === 'ocen') { if (!OKO.gotowe()) { mow(A.stan?.t ? doMowy(A.stan.t) : 'Jeszcze nie umiem ocenić tego kadru.'); return; } await odKarty(); mow('Patrzę.', { pilne: true, pamietaj: false }); const { pkt, ruch, l } = await ocenaKadru(); if (!ap.hidden) mow(`${pkt} na 100. ${[ruch, ...l.map((t) => t.replace(/\.$/, ''))].join('. ')}.`); }
+  else if (p === 'ocen') { if (!OKO.gotowe()) { mow(A.stan?.t ? doMowy(A.stan.t) : 'Jeszcze nie umiem ocenić tego kadru.'); return; } await odKarty(); mow('Patrzę.', { pilne: true, pamietaj: false }); const { pkt, ruch, l } = await ocenaKadru(); if (!ap.hidden) mow(`${pkt} na sto. ${[ruch, ...l.map((t) => t.replace(/\.$/, ''))].join('. ')}.`); }
   else if (p === 'auto1' || p === 'auto0') { A.auto = p === 'auto1'; $('#ap-auto').setAttribute('aria-pressed', A.auto); mow(A.auto ? 'Zdjęcie zrobi się samo, gdy kadr będzie dobry.' : 'Zrobię zdjęcie dopiero, gdy powiesz.'); }
   else if (p === 'zostalo') mow(brakiSlowami(braki(S.sesja, zSesji(S.sesja))) || (zSesji(S.sesja).some((z) => z.stan === 'czeka') ? 'Masz wszystkie miejsca. Ostatnie zdjęcia jeszcze sprawdzam.' : 'Masz komplet. Każde pomieszczenie ma dobre zdjęcie.'));
   else if (p === 'wystarczy') mow('Jeśli skończyłeś, powiedz „koniec”.');
@@ -669,7 +672,7 @@ const AKCJE = {
   odznacz: () => { for (const x of document.querySelectorAll('.kafel')) zaznacz(x, false); dolPrzypisz(); },
   dodatkowe: async (b) => { const s = S.sesja; s.dodatkowe = { ...s.dodatkowe, [b.dataset.k]: (s.dodatkowe?.[b.dataset.k] || 0) + 1 }; await DB.zapisz('sesje', s.id, s).catch(() => {}); rysuj(false); },
   asystent: () => { A.glos = !A.glos; $('#ap-glos').setAttribute('aria-pressed', A.glos); if (A.glos) { K.kamera.odmowa = false; ASY.odblokuj(); wlaczAsystenta(true); } else { ASY.zamilknij(); ASY.wylacz(); A.auto = pamiec.get('auto') !== '0'; $('#ap-auto').setAttribute('aria-pressed', A.auto); dymek('Asystent wyłączony', 1800); } if (!$('#karta').hidden && $('#karta .kar-x')) karta(true, true); },
-  polecenia: () => oknoPolecen(), pomin: () => nastepnePominiete(), koniec: zamknijAparat,
+  polecenia: () => oknoPolecen(), lektor: (b) => { MOWA.wybierz(b.dataset.k); for (const x of okno.querySelectorAll('[data-a=lektor]')) x.setAttribute('aria-pressed', x === b); ASY.odblokuj(); mow(`Cześć, tu ${MOWA.LEKTORZY[MOWA.jaki()]}. Kadr jest dobry, możesz robić zdjęcie.`, { pilne: true, pamietaj: false }); MOWA.wczytaj(); }, pomin: () => nastepnePominiete(), koniec: zamknijAparat,
   start: () => { S.sesja = null; idz('start'); }, sesja: (b) => { S.sesja = S.sesje.find((s) => s.id === b.dataset.id) || S.sesja; S.zdjecie = null; idz('sesja'); },
   nowa: () => { S.nowa = { nazwa: '', rodzaj: 'mieszkanie', pokoje: { ...RODZAJE.mieszkanie.start } }; idz('nowa'); }, zmien: () => { S.nowa = structuredClone(S.sesja); idz('nowa'); },
   rodzaj: (b) => { S.nowa.rodzaj = b.dataset.k; S.nowa.pokoje = { ...RODZAJE[b.dataset.k].start }; rysuj(false); },
@@ -714,4 +717,5 @@ $('#trener').addEventListener('click', () => { if (!A.obraz) { A.proba = 0; A.mo
     let dzwonek = false; navigator.serviceWorker.addEventListener('message', ({ data }) => { if (data.modele === 1) { if (!pamiec.get('offline')) { pamiec.set('offline', '1'); dymek('Gotowe do pracy bez internetu', 4000); } } else if (data.modele === -1 && !dzwonek) { dzwonek = true; addEventListener('online', () => { dzwonek = false; navigator.serviceWorker.controller?.postMessage('modele'); }, { once: true }); } else if (data.modele > 0 && !pamiec.get('offline') && ap.hidden && !okno.open) dymek(`Pobieram modele do pracy bez internetu: ${Math.round(data.modele * 100)}%`, 60000); });
     await navigator.serviceWorker.ready; if (!IOS || IKONA || S.bezIkony) (await navigator.serviceWorker.ready).active.postMessage('modele');
   }
+  if (!IOS || IKONA || S.bezIkony || !SAMA) { setTimeout(MOWA.wczytaj, 4000); addEventListener('online', () => MOWA.wczytaj()); }
 })();

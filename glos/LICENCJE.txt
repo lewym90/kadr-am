@@ -1,4 +1,4 @@
 vosk-browser 0.0.8 (Ciaran O'Reilly i współautorzy), Apache License 2.0.
 Model mowy: vosk-model-small-pl-0.22 (Alpha Cephei), Apache License 2.0, zmieniony: zamiast słownika całego języka zawiera graf samych poleceń Kadr AM i częstych polskich słów.
 
-mowa.bin: nagrania zrobione modelem VoxCPM2 (OpenBMB), kod i wagi na Apache License 2.0. Glos jest w calosci syntetyczny, wymyslony na podstawie opisu, nie nasladuje zadnej osoby.
+Lektorzy Marek i Zofia: neuronowe głosy Microsoftu z serwera właściciela aplikacji. Nagrań nie ma w tym repozytorium, telefon pobiera je sam.
