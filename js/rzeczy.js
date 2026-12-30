@@ -106,7 +106,7 @@ export async function obejrzyj(c, typ = '', dokladnie = false) {
   return { l, stanem, w: zasady(l, typ, stanem), dodaj: dodatki(l, typ) };
 }
 // Co w samej kompozycji widać gołym okiem: ucięte główne meble i rzeczy tuż przed obiektywem. Tylko fakty z ramek, bez domysłów.
-const GLOWNE = { 51: ['Kanapa', 'ucięta'], 76: ['Łóżko', 'ucięte'], 192: ['Wanna', 'ucięta'] }, BLISKIE = { 10: 'Stół', 99: 'Stół', 168: 'Stolik', 3: 'Krzesło', 61: 'Fotel' };
+const GLOWNE = { 51: ['Kanapa', 'ucięta'], 76: ['Łóżko', 'ucięte'], 192: ['Wanna', 'ucięta'] }, BLISKIE = { 10: 'Stół', 99: 'Stół', 168: 'Stolik', 3: 'Krzesło' };
 export function kompozycja(l) {
   const w = [], g = l.filter((q) => GLOWNE[q.k] && q.p > 0.6 && pole(q) > 0.04).sort((a, b) => pole(b) - pole(a))[0];
   if (g) { const [n, u] = GLOWNE[g.k], lewo = g.x < 0.012, prawo = g.x + g.w > 0.988; if (lewo && prawo) w.push({ co: 'uciete', strona: 0, t: `${n} nie mieści się w kadrze` }); else if (lewo || prawo) w.push({ co: 'uciete', strona: lewo ? -1 : 1, t: `${n} jest ${u} z ${lewo ? 'lewej' : 'prawej'} strony` }); }

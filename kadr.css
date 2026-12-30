@@ -85,7 +85,7 @@ html.ciemny, html.ciemny body { background: #000; }
 .kar summary { min-height: 44px; display: flex; align-items: center; color: #E2B673; font-weight: 600; }
 
 .jasne { color: #E2B673; } .kar figure { margin: 0; position: relative; } .kar figure img { width: 100%; max-height: 40vh; object-fit: cover; border-radius: 18px; display: block; } figcaption { position: absolute; left: 10px; bottom: 10px; background: #000b; color: #fff; border-radius: 12px; padding: 4px 10px; font-size: 13px; font-weight: 600; }
-#cel { position: absolute; margin: 0; left: 10px; top: 72px; width: 30%; max-width: 170px; pointer-events: none; } #cel img { width: 100%; display: block; border-radius: 10px; border: 2px solid #E2B673; } #cel figcaption { left: 5px; bottom: 5px; padding: 1px 7px; }
+#cel { position: absolute; margin: 0; left: 10px; top: 72px; width: 30%; max-width: 170px; cursor: pointer; } #cel img { width: 100%; display: block; border-radius: 10px; border: 2px solid #E2B673; } #cel figcaption { left: 5px; bottom: 5px; padding: 1px 7px; }
 .skan-dol { display: none; position: absolute; left: 20px; right: 20px; top: calc(var(--g) + var(--ih)); bottom: var(--d); align-content: center; gap: 10px; justify-items: center; } .skan .skan-dol { display: grid; } .skan .ap-dol, .skan #nakladka { display: none; } #skan-ile { min-height: 24px; color: #cfc8bc; font-size: 15px; }
 .duzy { width: 52px; height: 52px; border-width: 5px; }
 #aparat #dymek, #aparat:not([hidden]) ~ #dymek { bottom: auto; top: calc(var(--g) + 12px); }
@@ -138,7 +138,7 @@ dialog.t-pelny { position: fixed; inset: 0; width: 100%; height: 100dvh; max-wid
   #trener { bottom: 14px; max-width: min(100cqw - 290px, 133.34cqh - 24px); font-size: 18px; }
   #ap-slucham { top: 12px; max-width: min(100cqw - 290px, 133.34cqh - 24px); } #cel { top: 10px; }
   .skan-dol { left: auto; right: calc(var(--p) + 8px); width: max(134px, 50cqw - 66.67cqh - var(--p) - 16px); top: 0; bottom: 0; text-align: center; } .skan-dol .glowny { font-size: 14px; min-height: 60px; padding: 0 8px; }
-  .kar { grid-template-columns: 1fr 1.25fr; align-items: center; } .kar .plan { max-height: 70cqh; } .kar .tresc { gap: 10px; } .kar h2 { font-size: 27px; } .kar.bez { grid-template-columns: 1fr; max-width: 620px; } .kar figure img { max-height: calc(100cqh - 28px); } .kar ol { gap: 8px; } .kar .glowny { position: sticky; bottom: 0; min-height: 46px; } #karta { padding-top: 12px; padding-bottom: 12px; }
+  .kar { grid-template-columns: 1fr 1.25fr; align-items: center; } .kar .mapka { max-height: calc(100cqh - 28px); } .kar .dwa-obr { grid-template-columns: 1fr; } .kar .dwa-obr figure { width: min(100%, calc((50cqh - var(--gl, 22px)) * 1.39)); margin: 0 auto; } .kar .dwa-obr img, .kar .dwa-obr .mapka { width: 100%; height: calc(50cqh - var(--gl, 22px)); max-height: none; object-fit: cover; } .kar .tresc { gap: 10px; } .kar h2 { font-size: 27px; } .kar.bez { grid-template-columns: 1fr; max-width: 620px; } .kar figure img { max-height: calc(100cqh - 28px); } .kar ol { gap: 8px; } .kar .glowny { position: sticky; bottom: 0; min-height: 46px; } #karta { padding-top: 12px; padding-bottom: 12px; }
 }
 
 /* blokada obrotu ekranu, a telefon trzymany w poprzek: ekran aparatu obracamy sami, obraz z aparatu zostaje na miejscu */
@@ -148,3 +148,7 @@ html.bok .wizjer { container-type: size; } html.bok .wizjer video { position: ab
 html.bok dialog:not(.t-pelny) { position: fixed; inset: auto; left: 50%; top: 50%; margin: 0; width: min(620px, 86vh); max-width: none; max-height: 94vw; padding: 20px; border-radius: 26px; transform: translate(-50%, -50%) rotate(var(--obr)); }
 
 .lepszy { width: 100%; max-height: 34vh; object-fit: contain; border-radius: 14px; display: block; margin: 4px 0 14px; } html.bok .lepszy { max-height: 40vw; }
+
+.obrazki { display: grid; gap: 10px; } .dwa-obr { grid-template-columns: 1fr 1fr; align-items: center; } .mapka { width: 100%; max-height: 34cqh; display: block; border-radius: 18px; } .dwa-obr .mapka, .kar .dwa-obr img { border-radius: 14px; }
+.mapka { stroke: none; } .mapka text { font: 600 13px Archivo, sans-serif; fill: #F4EDE2; paint-order: stroke; stroke: #1a1613; stroke-width: 3px; stroke-linejoin: round; } .mapka .ty { font-size: 16px; font-weight: 700; } .mapka .ok { fill: #BFE3F4; }
+#aparat:has(#ap-slucham:not([hidden])) #karta { --gl: 40px; } @container ap (min-aspect-ratio: 1/1) { .kar .dwa-obr { align-self: start; } #aparat:has(#ap-slucham:not([hidden])) .kar .dwa-obr { margin-top: 40px; } } @container ap (max-aspect-ratio: 1/1) { #karta:has(.obrazki) { padding-top: calc(var(--g) + 64px); } }

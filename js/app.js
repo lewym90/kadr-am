@@ -16,6 +16,7 @@ import * as ASY from './asystent.js';
 import * as MOWA from './mowa.js';
 import { odcien, wspolny } from './biel.js';
 import { rzut, sprawdz } from './kadry.js';
+import { mapka, polacz, schemat, zKadru } from './mapka.js';
 import { test } from './test.js';
 import { foto, odNowa } from './foto.js';
 
@@ -208,9 +209,10 @@ function miejsceW(s, kp, z) {
   const u = listaUjec(s).filter((x) => x.kp === kp), w = u.find((x) => !zSesji(s).some((q) => q !== z && q.klucz === x.klucz)); if (w || !u.length) return w || null;
   s.dodatkowe = { ...s.dodatkowe, [kp]: (s.dodatkowe?.[kp] || 0) + 1 }; return listaUjec(s).filter((x) => x.kp === kp).at(-1);
 }
+const nrDod = (s, x) => x.nr - (s.plany?.[x.kp]?.ujecia?.length || 1); // które z kolei dodatkowe zdjęcie w tym miejscu
 function zwolnijMiejsce(s, klucz) { // po przeniesieniu albo usunięciu nie zostaje puste „dodatkowe” miejsce
   const u = listaUjec(s), x = u.find((q) => q.klucz === klucz); if (!x?.q.dodatkowe || zSesji(s).some((q) => q.klucz === klucz)) return;
-  s.dodatkowe = { ...s.dodatkowe, [x.kp]: s.dodatkowe[x.kp] - 1 };
+  s.dodatkowe = { ...s.dodatkowe, [x.kp]: s.dodatkowe[x.kp] - 1 }; if (s.dodPlany?.[x.kp]) s.dodPlany = { ...s.dodPlany, [x.kp]: s.dodPlany[x.kp].filter((_, j) => j !== nrDod(s, x)) };
   for (const q of zSesji(s)) { const m = q.klucz?.match(/^(.*)-(\d+)$/); if (m && m[1] === x.kp && Number(m[2]) > x.nr + 1) { q.klucz = `${x.kp}-${m[2] - 1}`; DB.zapisz('zdjecia', q.id, q).catch(() => {}); } }
 }
 async function przenies(z, kp) { // kp: pomieszczenie albo null (poza listą)
@@ -300,15 +302,15 @@ function karta(pok = true, poCichu = false) {
   $('#ap-ujecie').innerHTML = `${esc(x.pokoj)}${q.nazwa ? `<small>${esc(q.nazwa)}</small>` : ''}<small id="ap-pkt"></small>`;
   $('#cel').hidden = !widac; if (widac) $('#cel img').src = widac;
   if (!pok) return;
-  const pyta = !zPlanu && !q.dodatkowe && P.wnetrze && !OKO.zepsute(), wPokoju = listaUjec(S.sesja).filter((y) => y.kp === x.kp), lista = S.sesja.plany?.[x.kp]?.lista?.length ? S.sesja.plany[x.kp].lista : P.lista;
+  const pyta = !zPlanu && P.wnetrze && !OKO.zepsute(), map = zPlanu ? mapka(q.mapa, q.kier, q.ob, q.pion) : schemat(x.typ), wPokoju = listaUjec(S.sesja).filter((y) => y.kp === x.kp), lista = S.sesja.plany?.[x.kp]?.lista?.length ? S.sesja.plany[x.kp].lista : P.lista;
   const slonce = P.slonce ? `<details><summary>Kiedy słońce oświetli tę ścianę?</summary><p class="szary" style="margin:8px 0">W którą stronę patrzy?</p><div class="chipy" style="color:#1F1D1A">${[['Północ', 0], ['Wschód', 90], ['Południe', 180], ['Zachód', 270]].map(([n, a]) => `<button class="chip" data-a="slonce" data-k="${a}">${n}</button>`).join('')}</div><p id="slonce" style="margin-top:8px"></p></details>` : '';
   const pomin = '<button class="lacze jasne" data-a="pomin">Pomiń</button>';
-  k.innerHTML = `<div class="kar ${widac ? '' : 'bez'}">${widac ? `<figure><img alt="Miejsce, w które masz celować" src="${widac}"><figcaption>Celuj w tę stronę</figcaption></figure>` : ''}<div class="tresc">${wPokoju.length > 1 || q.pkt ? `<p class="szary">${wPokoju.length > 1 ? `Zdjęcie ${x.nr + 1} z ${wPokoju.length} w tym miejscu` : ''}${wPokoju.length > 1 && q.pkt ? ', ' : ''}${q.pkt ? `${wPokoju.length > 1 ? 'kadr' : 'Kadr'} ${naSkali(q.pkt)} na 100` : ''}</p>` : ''}<h2>${esc(x.pokoj)}</h2>${ciemnoNaDworze() && naDworze(x.typ) ? '<p class="szary">Na dworze jest ciemno. To zdjęcie lepiej zrobić za dnia.</p>' : ''}${pyta
-    ? `<p>Każde wnętrze jest inne, więc najpierw pokaż mi to miejsce.</p>${kroki(['Stań w rogu albo w wejściu.', 'Dotknij przycisku i <b>powoli obracaj się z telefonem</b>, aż pokażesz całość.', 'Wybiorę najlepszy kadr i strzałką zaprowadzę Cię do niego.'])}<button class="glowny" data-a="obchod">Pokaż to miejsce</button><div class="dwa"><button class="lacze jasne" data-a="kadruj">Sam wybiorę ujęcie</button>${pomin}</div>`
-    : `${kroki([gruby(q.stan, 'Stań'), q.cel && gruby(q.cel, 'Celuj'), `<b>Telefon:</b> trzymaj ok. ${q.wys} cm nad podłogą${q.linia ? `, ${esc(q.linia)}` : ''}.`, lista.length && `<b>Przed zdjęciem:</b> ${esc(lista.join(', '))}.`])}${slonce}<button class="glowny" data-a="kadruj">Stoję, włącz aparat</button><div class="dwa">${x.typ !== 'widok' && !OKO.zepsute() ? `<button class="lacze jasne" data-a="obchod">${zPlanu ? 'Sprawdź z innego miejsca' : 'Pokaż mi to miejsce'}</button>` : ''}${pomin}</div>`}</div></div>`;
+  k.innerHTML = `<div class="kar ${widac || map ? '' : 'bez'}">${widac || map ? `<div class="obrazki ${widac && map ? 'dwa-obr' : ''}">${widac ? `<figure><img alt="Tak ma wyglądać zdjęcie" src="${widac}"><figcaption>Tak ma wyglądać</figcaption></figure>` : ''}${map ? `<figure>${map}</figure>` : ''}</div>` : ''}<div class="tresc">${wPokoju.length > 1 || q.pkt ? `<p class="szary">${wPokoju.length > 1 ? `Zdjęcie ${x.nr + 1} z ${wPokoju.length} w tym miejscu` : ''}${wPokoju.length > 1 && q.pkt ? ', ' : ''}${q.pkt ? `${wPokoju.length > 1 ? 'kadr' : 'Kadr'} ${naSkali(q.pkt)} na 100` : ''}</p>` : ''}<h2>${esc(x.pokoj)}</h2>${ciemnoNaDworze() && naDworze(x.typ) ? '<p class="szary">Na dworze jest ciemno. To zdjęcie lepiej zrobić za dnia.</p>' : ''}${pyta
+    ? `${kroki([`<b>Stań tam, gdzie żółta kropka.</b> ${['lazienka', 'wc', 'garderoba'].includes(x.typ) ? 'Zwykle najlepszy jest próg.' : x.typ === 'przedpokoj' || x.typ === 'klatka' ? 'Zwykle najlepszy jest koniec korytarza.' : 'Zwykle najlepszy jest róg, z oknem z boku.'}`, '<b>Pokaż mi pokój.</b> Dotknij przycisku i obróć się od ściany do ściany.', '<b>Idź za strzałkami.</b> Narysuję Twój pokój i pokażę, jak ma wyglądać zdjęcie.'])}<button class="glowny" data-a="obchod">Pokaż pokój</button><div class="dwa"><button class="lacze jasne" data-a="kadruj">Sam wybiorę ujęcie</button>${pomin}</div>`
+    : `${kroki([zPlanu && map ? '<b>Stań tam, skąd pokazywałeś pokój.</b> To kropka „Ty” na mapce.' : gruby(q.stan, 'Stań'), q.cel && gruby(q.cel, 'Celuj'), `<b>Telefon:</b> trzymaj ok. ${q.wys} cm nad podłogą${q.linia ? `, ${esc(q.linia)}` : ''}.`, lista.length && `<b>Przed zdjęciem:</b> ${esc(lista.join(', '))}.`])}${slonce}<button class="glowny" data-a="kadruj">Stoję, włącz aparat</button><div class="dwa">${x.typ !== 'widok' && !OKO.zepsute() ? `<button class="lacze jasne" data-a="obchod">${zPlanu ? 'Sprawdź z innego miejsca' : 'Pokaż mi to miejsce'}</button>` : ''}${pomin}</div>`}</div></div>`;
   k.insertAdjacentHTML('afterbegin', `<button class="szklo okr kar-x" data-a="koniec" aria-label="Zakończ fotografowanie">${ik('x')}</button>`);
   k.querySelector('.tresc').insertAdjacentHTML('beforeend', `<button class="lacze jasne asy" data-a="${A.glos ? 'polecenia' : 'asystent'}">${ik('mik')}${A.glos ? 'Co mogę powiedzieć?' : 'Steruj głosem'}</button>`); stanAsystenta();
-  if (A.glos && !poCichu) mow(!A.prowadz ? `${x.pokoj}.` : ciemnoNaDworze() && naDworze(x.typ) ? `${x.pokoj}. Na dworze jest ciemno, więc to zdjęcie zrób za dnia. Powiedz „dalej”, żeby je pominąć.` : pyta ? `${x.pokoj}. Powiedz „zaczynaj” i powoli obracaj telefon, a znajdę najlepszy kadr. Jeśli wolisz sam, powiedz „włącz podgląd”.` : zPlanu ? `${x.pokoj}, ${(q.nazwa || 'ujęcie').toLowerCase()}. Wróć tam, skąd pokazywałeś to miejsce. Potem powiedz „zaczynaj”.` : `${x.pokoj}. ${q.stan} Potem powiedz „zaczynaj”.`);
+  if (A.glos && !poCichu) mow(ciemnoNaDworze() && naDworze(x.typ) ? `${x.pokoj}. Na dworze jest ciemno, więc to zdjęcie zrób za dnia. Powiedz „dalej”, żeby je pominąć.` : pyta ? `${x.pokoj}. Stań tam, gdzie żółta kropka na mapce. Potem powiedz „Hej Kadr, pokaż pokój”.` : zPlanu ? `${x.pokoj}, ${(q.nazwa || 'ujęcie').toLowerCase()}. Stań tam, skąd pokazywałeś pokój. Potem powiedz „zaczynaj”.` : `${x.pokoj}. ${q.stan} Potem powiedz „zaczynaj”.`);
 }
 
 // ---------- obchód: model ogląda całe pomieszczenie i wybiera najlepszy kierunek ----------
@@ -346,7 +348,7 @@ async function obchod() {
       napis(szybko ? 'Trochę wolniej' : t - od < 4000 || !kl.length ? 'Obróć się od ściany do ściany' : stoi ? 'Mam. Obracaj dalej albo postój chwilę' : 'Dobrze, pokazuj dalej');
       if (nowy && !szybko) {
         const f = K.klatka(1280), q = { kier, poz: poza_(), l: [] }; kl.push(q); ost = m; ostK = kier; q.obraz = zPlotna(f, 1280, 0.85); const f2 = document.createElement('canvas'); f2.width = f.width; f2.height = f.height; f2.getContext('2d').drawImage(f, 0, 0); f.width = f.height = 0;
-        praca_.push((praca_.at(-1) || Promise.resolve()).then(async () => { if (koniec === 'anuluj' || ap.hidden) return; q.l = await sprawdz(f2, q.poz, { zew, obiektywy: szer && P.ob !== 0.5 && !zew ? [1, 0.5] : [K.kamera.ob], co: 7, stop: () => koniec === 'anuluj' || ap.hidden }); f2.width = f2.height = 0; zrobione++; if (!koniec) licznik(); }).catch((e) => console.warn('kadry', e)));
+        praca_.push((praca_.at(-1) || Promise.resolve()).then(async () => { if (koniec === 'anuluj' || ap.hidden) return; q.l = await sprawdz(f2, q.poz, { zew, obiektywy: szer && P.ob !== 0.5 && !zew ? [1, 0.5] : [K.kamera.ob], co: 7, stop: () => koniec === 'anuluj' || ap.hidden }); if (!zew && kier != null && R.gotowe() && koniec !== 'anuluj') try { q.rzeczy = zKadru((await R.obejrzyj(f2, x.typ)).l, f2, q.poz, kier, P.wys / 100); q.pion = f2.height > f2.width; } catch (e) { console.warn('mapka', e); } f2.width = f2.height = 0; zrobione++; if (!koniec) licznik(); }).catch((e) => console.warn('kadry', e)));
       }
       if (stoi) stoiOd ||= t; else stoiOd = 0; // kto się zatrzymał, ten skończył; ze statywu wystarczy jedno spojrzenie
       if (kl.length && stoiOd && t - stoiOd > 3500 && t - od > 5500) koniec = 'ok'; if (suma > 345) koniec = 'ok';
@@ -359,6 +361,7 @@ async function obchod() {
   const wsz = kl.flatMap((q, i) => q.l.map((k) => ({ ...k, i: i * 3 + k.yaw / 7, y: k.y - (k.ob === 0.5 && P.ob !== 0.5 ? KARA_SZER : 0), kier: q.kier == null ? null : (q.kier + k.yaw + 360) % 360, zrodlo: q })));
   const n = stop ? [] : OKO.wybierz(wsz, zew); if (!n.length) { karta(true); await ustawObiektyw(); return; }
   for (const k of n) { const c = zPlotnaObraz(await obraz(await k.zrodlo.obraz)), pion = c.height > c.width, r = rzut(c, k.zrodlo.poz, k.yaw, k.ob, pion ? 540 : 720, pion ? 720 : 540) || c; k.mini = await zPlotna(r, 720, 0.82); c.width = c.height = 0; }
+  const mapa = polacz(kl.flatMap((q) => q.rzeczy || [])); for (const k of n) { k.mapa = mapa; k.pion = !!k.zrodlo.pion; }
   await zapiszPlan(x, P, n, await zabierzPrzed(n, x.typ));
 }
 // co zabrać, zanim zrobi się zdjęcie z wybranego miejsca
@@ -368,17 +371,25 @@ async function zabierzPrzed(n, typ) {
   return R.zdania(w.filter((q) => !['osoba', 'lustro'].includes(q.co)).sort((a, b) => b.waga - a.waga), 6).map((t) => t[0].toLowerCase() + t.slice(1));
 }
 async function zapiszPlan(x, P, n, lista = []) {
-  const stary = S.sesja.plany?.[x.kp], byl = stary?.ujecia?.[0]?.pkt || 0, ob = K.kamera.ob;
-  if (byl > n[0].pkt + 3) { karta(true); await ustawObiektyw(); const t = `Poprzednie miejsce było lepsze: ${naSkali(byl)} na sto, a to ma ${naSkali(n[0].pkt)}. Wróć tam.`; dymek(t, 7000); if (A.glos) mow(t, { pilne: true }); return; }
-  for (const y of listaUjec(S.sesja)) if (y.kp === x.kp) zwolnij(kluczCelu(y));
-  const ujecia = n.map((k, i) => ({ nazwa: ['Najlepsze ujęcie', 'Drugie ujęcie', 'Trzecie ujęcie'][i], stan: 'Stań tam, skąd pokazywałeś to miejsce.', cel: 'Celuj tak, jak na tym zdjęciu. Pokażę Ci, w którą stronę się obrócić.', wys: P.wys, linia: '', mini: k.mini, kier: k.kier, tok: TOK, pkt: k.pkt, ob: k.ob ?? ob }));
-  S.sesja.plany = { ...S.sesja.plany, [x.kp]: { ujecia, lista } }; await DB.zapisz('sesje', S.sesja.id, S.sesja).catch(() => {});
-  const l = listaUjec(S.sesja).filter((y) => y.kp === x.kp); A.ujecie = l.find((y) => !najlepsze(S.sesja, y.klucz)) || l[0];
+  const dod = x.q.dodatkowe, stary = dod ? null : S.sesja.plany?.[x.kp], byl = stary?.ujecia?.[0]?.pkt || 0, ob = K.kamera.ob, uj = (k, nazwa) => ({ nazwa, stan: 'Stań tam, skąd pokazywałeś pokój.', cel: 'Celuj tak, jak na wzorze. Poprowadzę Cię strzałkami.', wys: P.wys, linia: '', mini: k.mini, kier: k.kier, tok: TOK, pkt: k.pkt, ob: k.ob ?? ob, mapa: k.mapa, pion: k.pion });
+  if (byl > n[0].pkt + 3) { karta(true, true); await ustawObiektyw(); const t = `Poprzednie miejsce było lepsze: ${naSkali(byl)} na sto, a to ma ${naSkali(n[0].pkt)}. Wróć tam.`; dymek(t, 7000); if (A.glos) mow(t, { pilne: true }); return; }
+  for (const y of listaUjec(S.sesja)) if (dod ? y.klucz === x.klucz : y.kp === x.kp) zwolnij(kluczCelu(y));
+  if (dod) { // dodatkowe zdjęcie dostaje własny kadr, inny niż te już zaplanowane z tego miejsca
+    const zajete = (S.sesja.plany?.[x.kp]?.ujecia || []).filter((q) => q.tok === TOK && q.kier != null).map((q) => q.kier), k = n.find((q) => q.kier == null || zajete.every((o) => Math.abs(OKO.roznicaKierunku(o, q.kier)) > 25)) || n[0], l = [...(S.sesja.dodPlany?.[x.kp] || [])]; l[nrDod(S.sesja, x)] = uj(k, ''); n = [k];
+    S.sesja.dodPlany = { ...S.sesja.dodPlany, [x.kp]: Array.from(l, (q) => q || null) };
+  } else S.sesja.plany = { ...S.sesja.plany, [x.kp]: { ujecia: n.map((k, i) => uj(k, ['Najlepsze ujęcie', 'Drugie ujęcie', 'Trzecie ujęcie'][i])), lista } };
+  await DB.zapisz('sesje', S.sesja.id, S.sesja).catch(() => {});
+  const l = listaUjec(S.sesja).filter((y) => y.kp === x.kp); A.ujecie = (dod && l.find((y) => y.klucz === x.klucz)) || l[0]; // zawsze zaczynamy od najlepszego
   nowyKadr(); karta(true, true); await ustawObiektyw();
   const ile = naSkali(n[0].pkt), slabo = n[0].pkt < 60, t = byl ? `To miejsce jest lepsze: ${ile} na sto, a poprzednie miało ${naSkali(byl)}.` : slabo ? `Stąd najlepszy kadr ma tylko ${ile} na sto. Sprawdź jeszcze inny róg.` : n.length > 1 ? `${n.length === 2 ? 'Dwa kadry są' : 'Trzy kadry są'} prawie tak samo dobre. Zrób ${n.length === 2 ? 'oba' : 'wszystkie'} i zostaw ładniejszy.` : '';
   if (!A.glos) { if (t) dymek(t, 6000); return; }
-  if (byl || !slabo) { karta(false); A.prowadz = true; A.mowiona = ''; } // ze statywu nikt nie chodzi do telefonu: od razu prowadzimy
-  mow(`${t || `Najlepszy kadr ma ${ile} na sto.`} ${slabo && !byl ? 'Przestaw się i powiedz „sprawdź to miejsce”.' : `${lista.length ? `${lista.slice(0, 2).map((q) => q[0].toUpperCase() + q.slice(1)).join('. ')}. ` : ''}Nie ruszaj się z miejsca, poprowadzę Cię.`}`, { pilne: true });
+  if (byl || !slabo) poKarcie(A.ujecie);
+  mow(`${t || `Najlepszy kadr ma ${ile} na sto.`} ${slabo && !byl ? 'Przestaw się i powiedz „sprawdź to miejsce”.' : `${lista.length ? `${lista.slice(0, 2).map((q) => q[0].toUpperCase() + q.slice(1)).join('. ')}. ` : ''}Na ekranie masz mapkę i wzór. Zostań w tym miejscu, poprowadzę Cię.`}`, { pilne: true });
+}
+// głosem: mapka i wzór zostają na ekranie, dopóki lektor mówi, a potem sam włącza się aparat i prowadzenie
+async function poKarcie(x) {
+  const od = performance.now(); while (performance.now() - od < 6000 || ASY.cisza() < 600) { await new Promise((r) => setTimeout(r, 200)); if (ap.hidden || !A.glos || A.ujecie !== x || $('#karta').hidden || A.rob) return; if (performance.now() - od > 40000) break; }
+  karta(false); A.prowadz = true; A.mowiona = '';
 }
 async function ustawObiektyw(v = ujecie(A.ujecie).ob) {
   const z = K.kamera.zoomy || [1]; await K.obiektyw(z.includes(v) ? v : 1).catch(() => dymek('Nie udało się zmienić obiektywu.'));
@@ -451,7 +462,7 @@ const wysokoscDoTrenera = () => (A.wys && !(A.wysOd && performance.now() - A.wys
 async function wlaczAsystenta(teraz = false) { // z asystentem zdjęcie robi się na polecenie, żeby nie wyszło w trakcie poprawiania poduszek
   A.auto = false; $('#ap-auto').setAttribute('aria-pressed', 'false'); if (teraz) dymek('Włączam asystenta', 2500);
   const ok = await ASY.sluchaj(); if (ap.hidden || !A.glos) return; nagrajMiejsca();
-  if (ok) { if (teraz || !pamiec.get('asystent')) { pamiec.set('asystent', '1'); mow('Powiedz „Hej Kadr”, a potem, co mam zrobić.'); } }
+  if (ok) { if (teraz || !pamiec.get('asystent')) { pamiec.set('asystent', '1'); if ($('#karta').hidden) mow('Powiedz „Hej Kadr”, a potem, co mam zrobić.'); else karta(); } }
   else if (ASY.asystent.stan === 'bez mikrofonu') { dymek('Nie mam zgody na mikrofon, więc tylko mówię. Zezwól na mikrofon i włącz asystenta jeszcze raz.', 7000); }
   else if (ASY.asystent.stan === 'bez modelu') { mow('Mówię, ale nie słyszę poleceń.'); dymek('Nie wczytał się model mowy. Połącz się raz z internetem i włącz asystenta ponownie.', 7000); }
 }
@@ -503,7 +514,7 @@ async function wykonaj({ co: p, arg }) {
   else if (p === 'obchod') { ASY.zamilknij(); await obchod(); }
   else if (p === 'dalej') { ASY.zamilknij(); const u = listaUjec(S.sesja); if (u.findIndex((x) => x.klucz === A.ujecie.klucz) === u.length - 1) mow('To było ostatnie miejsce na liście. Powiedz „koniec”, żeby zamknąć aparat.'); else await nastepnePominiete(); }
   else if (p === 'wstecz') { ASY.zamilknij(); const u = listaUjec(S.sesja), i = u.findIndex((x) => x.klucz === A.ujecie.klucz); if (i < 1) { mow('To jest pierwsze miejsce na liście.'); return; } A.ujecie = u[i - 1]; nowyKadr(); karta(true); await ustawObiektyw(); }
-  else if (p === 'gdzie') mow(`${pokojTeraz()} ${kart ? 'Powiedz „zaczynaj”, a włączę podgląd.' : A.stan?.ok ? 'Kadr jest dobry. Powiedz „zrób zdjęcie”.' : A.stan?.t ? `${doMowy(A.stan.t)}.` : 'Ustaw kadr i powiedz „zrób zdjęcie”.'}`);
+  else if (p === 'gdzie') mow(`${pokojTeraz()} ${kart ? ($('#karta .glowny')?.dataset.a === 'obchod' ? 'Stań tam, gdzie żółta kropka na mapce. Potem powiedz „Hej Kadr, pokaż pokój”.' : 'Powiedz „zaczynaj”, a włączę podgląd.') : A.stan?.ok ? 'Kadr jest dobry. Powiedz „zrób zdjęcie”.' : A.stan?.t ? `${doMowy(A.stan.t)}.` : 'Ustaw kadr i powiedz „zrób zdjęcie”.'}`);
   else if (p === 'usun') { const z = zSesji(S.sesja).at(-1); if (!z) { mow('Nie ma jeszcze żadnego zdjęcia.'); return; } const x = listaUjec(S.sesja).find((q) => q.klucz === z.klucz); mow(`Usunąć ostatnie zdjęcie${x ? `, ${x.pokoj}` : ''}? Powiedz „tak” albo „nie”.`); A.pytanieT = performance.now(); A.pytanie = async () => { if (kolejka.includes(z.id)) kolejka.splice(kolejka.indexOf(z.id), 1); await usunZdjecie(z); miniAparatu(); mow('Usunięte.'); }; }
   else if (p === 'rzeczy') { if (!R.gotowe()) { mow('Jeszcze wczytuję rozpoznawanie rzeczy. Zapytaj za chwilę.'); return; } await odKarty(); mow('Patrzę.', { pilne: true, pamietaj: false }); const r = await coZabrac(); if (ap.hidden) return; const l = r ? R.zdania(r.w, 6) : []; mow(l.length ? `${l.join('. ')}.` : `Nie widzę nic, co by przeszkadzało.${r?.dodaj ? ` ${r.dodaj}.` : ''}`); }
   else if (p === 'powtorz') { if (!A.ostatnie) { mow('Nie ma jeszcze czego powtarzać.'); return; } await doUjecia(A.ostatnie); mow(`Powtarzamy: ${A.ostatnie.pokoj}. Ustaw kadr i powiedz „zrób zdjęcie”.`); }
@@ -716,7 +727,7 @@ async function paczka(rodzaj, b) {
 const pytaj = (t, opis, co) => { okno.innerHTML = `<h2>${t}</h2><p>${opis}</p><div class="stos"><button class="drugi zle" data-a="${co}">Usuń</button><button class="drugi" data-a="zamknij">Zostaw</button></div>`; okno.showModal(); };
 async function usunZdjecie(z) { S.zdjecia.delete(z.id); for (const k of ['-org', '-wyn', '-mini']) zwolnij(z.id + k); { const s = S.sesje.find((q) => q.id === z.sesja); if (s && z.klucz) { zwolnijMiejsce(s, z.klucz); await DB.zapisz('sesje', s.id, s).catch(() => {}); } } await DB.usun('zdjecia', z.id); await DB.usun('pliki', z.id + '-org'); await DB.usun('pliki', z.id + '-wyn'); }
 function instrukcja() {
-  okno.innerHTML = `<h2>Jak to działa</h2><ol class="ins"><li><b>Zaznaczasz, jakie są pomieszczenia.</b></li><li><b>Pokazujesz mi każde z nich.</b> Obracasz się powoli z telefonem, a ja oceniam każdy kadr.</li><li><b>Wybieram najlepszy kadr.</b> Możesz sprawdzić kilka miejsc, a ja powiem, z którego wychodzi lepiej.</li><li><b>Robisz to, co mówi duży napis.</b> Gdy zrobi się zielony, nie ruszaj się, a zdjęcie zrobi się samo.</li><li><b>Na końcu dotykasz „Zapisz lub wyślij”.</b> Sam wybieram najlepsze zdjęcia z każdego pomieszczenia, a Ty możesz ten wybór zmienić.</li></ol><p class="szary">Biały okrągły przycisk robi zdjęcie od razu, kiedy tylko chcesz.</p><div class="stos"><button class="glowny" data-a="zamknij">Rozumiem</button></div>`;
+  okno.innerHTML = `<h2>Jak to działa</h2><ol class="ins"><li><b>Zaznaczasz, jakie są pomieszczenia.</b></li><li><b>Pokazujesz mi każde z nich.</b> Stajesz tam, gdzie kropka na mapce, a potem obracasz się od ściany do ściany.</li><li><b>Dostajesz mapkę i wzór zdjęcia.</b> Możesz sprawdzić kilka miejsc, a ja powiem, z którego wychodzi lepiej.</li><li><b>Robisz to, co mówi duży napis.</b> Gdy zrobi się zielony, nie ruszaj się, a zdjęcie zrobi się samo.</li><li><b>Na końcu dotykasz „Zapisz lub wyślij”.</b> Sam wybieram najlepsze zdjęcia z każdego pomieszczenia, a Ty możesz ten wybór zmienić.</li></ol><p class="szary">Biały okrągły przycisk robi zdjęcie od razu, kiedy tylko chcesz.</p><div class="stos"><button class="glowny" data-a="zamknij">Rozumiem</button></div>`;
   okno.showModal(); pamiec.set('instrukcja', '1');
 }
 const AKCJE = {
@@ -745,7 +756,7 @@ document.addEventListener('click', (e) => { const b = e.target.closest('[data-a]
 ekran.addEventListener('input', (e) => { if (e.target.id === 'nazwa') S.nowa.nazwa = e.target.value; });
 okno.addEventListener('close', () => document.body.append(D)); // inaczej komunikat zostałby pod oknem albo razem z nim zniknął
 $('#pliki').onchange = (e) => { wgraj(e.target.files); e.target.value = ''; };
-$('#skan-ok').onclick = () => A.skan?.stop('ok'); $('#skan-nie').onclick = () => A.skan?.stop('anuluj'); $('#ap-zamknij').onclick = zamknijAparat; $('#spust').onclick = zrob; $('#ap-ujecie').onclick = () => karta(true); $('#ap-mistrz').onclick = poradz;
+$('#skan-ok').onclick = () => A.skan?.stop('ok'); $('#skan-nie').onclick = () => A.skan?.stop('anuluj'); $('#ap-zamknij').onclick = zamknijAparat; $('#spust').onclick = zrob; $('#cel').onclick = () => karta(true, true); $('#ap-ujecie').onclick = () => karta(true); $('#ap-mistrz').onclick = poradz;
 async function nastepnePominiete() { const u = listaUjec(S.sesja), i = u.findIndex((x) => x.klucz === A.ujecie.klucz); if (i === u.length - 1) return zamknijAparat(); A.ujecie = u[i + 1]; nowyKadr(); karta(true); await ustawObiektyw(); }
 $('#ap-mini').onclick = () => { const z = zSesji(S.sesja).at(-1); zamknijAparat(); S.zdjecie = z; idz('zdjecie'); };
 $('#ap-auto').onclick = (e) => { A.auto = !A.auto; pamiec.set('auto', A.auto ? '1' : '0'); e.currentTarget.setAttribute('aria-pressed', A.auto); dymek(A.auto ? 'Zdjęcie zrobi się samo, gdy kadr będzie dobry' : 'Teraz robisz zdjęcie przyciskiem', 2200); };

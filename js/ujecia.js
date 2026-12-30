@@ -34,13 +34,13 @@ export const RODZAJE = {
 };
 
 // Lista zdjęć nieruchomości: po obchodzie ujęcia z planu, bez niego jedno ogólne; do tego dodane ręcznie.
-export function listaUjec({ pokoje, rodzaj, plany = {}, dodatkowe = {} }) {
+export function listaUjec({ pokoje, rodzaj, plany = {}, dodatkowe = {}, dodPlany = {} }) {
   const lista = [];
   for (const typ of RODZAJE[rodzaj].wybor) {
     const ile = pokoje[typ] || 0, P = POKOJE[typ];
     for (let n = 1; n <= ile; n++) {
       const kp = `${typ}-${n}`, plan = plany[kp]?.ujecia, ogolne = { nazwa: '', stan: P.stan, wys: P.wys, ob: P.ob, lista: P.lista };
-      const uj = [...(plan || [ogolne]), ...Array.from({ length: dodatkowe[kp] || 0 }, () => ({ ...ogolne, nazwa: 'Dodatkowe zdjęcie', dodatkowe: true }))];
+      const uj = [...(plan || [ogolne]), ...Array.from({ length: dodatkowe[kp] || 0 }, (_, j) => ({ ...ogolne, ...dodPlany[kp]?.[j], nazwa: 'Dodatkowe zdjęcie', dodatkowe: true }))];
       uj.forEach((q, i) => lista.push({ klucz: `${kp}-${i + 1}`, kp, typ, n, q, nr: i, pokoj: ile > 1 ? `${P.nazwa} ${n}` : P.nazwa }));
     }
   }
